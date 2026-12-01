@@ -6,12 +6,93 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dustin/go-humanize"
 	"github.com/go-xmlfmt/xmlfmt"
 	"github.com/rivo/tview"
 
 	"github.com/petitorium/petitorium/config"
 	"github.com/petitorium/petitorium/workspace"
 )
+
+// responseHistoryState carries the data needed to render the history dropdown
+// in the response info bar and to re-render a selected historical response.
+//
+// labels holds the humanized "…ago" labels, newest first. indexes maps each
+// label position back to the corresponding index in Request.ResponseHistory.
+// selected is the currently chosen label position (the dropdown's current
+// option). onSelect fires when the user picks a different response, receiving
+// the index into Request.ResponseHistory.
+type responseHistoryState struct {
+	labels   []string
+	indexes  []int
+	selected int
+	onSelect func(historyIndex int)
+}
+
+// buildResponseHistoryState converts a stored response history into the state
+// needed to render the history dropdown. Labels are ordered newest first, and
+// disambiguated when two responses share the same humanized timestamp.
+func buildResponseHistoryState(history []workspace.HTTPResponse, selectedHistoryIndex int, onSelect func(int)) *responseHistoryState {
+	if len(history) < 2 {
+		return nil
+	}
+
+	state := &responseHistoryState{
+		labels:   make([]string, 0, len(history)),
+		indexes:  make([]int, 0, len(history)),
+		onSelect: onSelect,
+	}
+
+	// Build labels newest first; when timestamps collide in the same humanized
+	// second, append an ordinal so each option is unique.
+	seen := map[string]int{}
+	selected := -1
+	for i := len(history) - 1; i >= 0; i-- {
+		base := humanizeTimeAgo(history[i].Timestamp)
+		seen[base]++
+		label := base
+		if seen[base] > 1 {
+			label = fmt.Sprintf("%s (%d)", base, seen[base])
+		}
+		if i == selectedHistoryIndex {
+			selected = len(state.indexes)
+		}
+		state.labels = append(state.labels, label)
+		state.indexes = append(state.indexes, i)
+	}
+
+	state.selected = selected
+	if state.selected < 0 {
+		state.selected = len(state.indexes) - 1 // default to newest
+	}
+
+	return state
+}
+
+// humanizeTimeAgo returns a humanized "…ago" label for a timestamp, or "-"
+// for a zero time.
+func humanizeTimeAgo(t time.Time) string {
+	if t.IsZero() {
+		return "-"
+	}
+	return humanize.Time(t)
+}
+
+// workspaceResponseToCmd converts a stored workspace.HTTPResponse into the
+// cmd.HTTPResponse used for rendering.
+func workspaceResponseToCmd(wr workspace.HTTPResponse) *HTTPResponse {
+	return &HTTPResponse{
+		StatusCode: wr.StatusCode,
+		Status:     wr.Status,
+		Headers:    wr.Headers,
+		Cookies:    convertCookies(wr.Cookies),
+		Body:       wr.Body,
+		BodyBytes:  []byte(wr.Body),
+		Duration:   wr.Duration,
+		Timestamp:  wr.Timestamp,
+		BodySize:   len(wr.Body),
+	}
+}
 
 // updateEnvironmentDropdown updates the environment dropdown with current environments
 func updateEnvironmentDropdown(dropdown *tview.DropDown, environments []workspace.Environment) {
@@ -235,9 +316,9 @@ func formatXMLSplitEmpty(content string) string {
 }
 
 // updateResponseTabs updates the response tabs with new response data
-func updateResponseTabs(resp *HTTPResponse, lastTime *time.Time, response *tview.Flex, responseTabHeader *tview.Flex, responseInfoBar **tview.Flex, responseTimeText **tview.TextView, lastResponseTime **time.Time, responsePreviewPanel *tview.TextView, responseHeadersPanel tview.Primitive, responseCookiesPanel *tview.Table, responseTimelinePanel tview.Primitive, colors *ColorManager, copyCallback func(), saveCallback func()) {
+func updateResponseTabs(resp *HTTPResponse, lastTime *time.Time, history *responseHistoryState, response *tview.Flex, responseTabHeader *tview.Flex, responseInfoBar **tview.Flex, responseTimeText **tview.TextView, historyDropdown **tview.DropDown, lastResponseTime **time.Time, responsePreviewPanel *tview.TextView, responseHeadersPanel tview.Primitive, responseCookiesPanel *tview.Table, responseTimelinePanel tview.Primitive, colors *ColorManager, copyCallback func(), saveCallback func()) {
 	// Update the info bar - replace it in the top row
-	newInfoBar, newTimeText, infoBarWidth := createResponseInfoBar(colors, resp, lastTime, copyCallback, saveCallback)
+	newInfoBar, newTimeText, infoBarWidth, newHistoryDropdown := createResponseInfoBar(colors, resp, lastTime, copyCallback, saveCallback, history)
 	// The response container has: topRow (item 0), tabPages (item 1)
 	// topRow has: tabHeader, spacer, infoBar
 	if topRow, ok := response.GetItem(0).(*tview.Flex); ok {
@@ -249,6 +330,9 @@ func updateResponseTabs(resp *HTTPResponse, lastTime *time.Time, response *tview
 		topRow.AddItem(newInfoBar, infoBarWidth, 0, false)
 		*responseInfoBar = newInfoBar
 		*responseTimeText = newTimeText
+		if historyDropdown != nil {
+			*historyDropdown = newHistoryDropdown
+		}
 		*lastResponseTime = lastTime
 	}
 
