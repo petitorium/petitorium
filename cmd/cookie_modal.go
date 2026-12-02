@@ -284,7 +284,7 @@ func showCookiesModal(ui *UIOrchestrator) {
 		return event
 	})
 
-	modal := createSizedModal(cookiesContainer, modalSizeFullscreen, colors.Background)
+	modal := createFullscreenModal(cookiesContainer, colors.Background)
 	ui.Pages.AddPage("cookies", modal, true, true)
 
 	// Reset and initialize the navigation state, then focus the first element

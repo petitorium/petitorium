@@ -5,12 +5,21 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
 
 	"github.com/petitorium/petitorium/workspace"
+)
+
+// terminalWidth and terminalHeight hold the last-known terminal dimensions,
+// captured on each draw so fullscreen modals can be sized and centered to fit.
+var (
+	terminalMu     sync.RWMutex
+	terminalWidth  int
+	terminalHeight int
 )
 
 // modalSize defines a standard modal dimension. New modals must use one of
@@ -34,13 +43,64 @@ var (
 	modalSizeSearch = modalSize{Width: 100, Height: 20}
 	// modalSizeLarge: complex editors (tag editor, command runner, file pickers).
 	modalSizeLarge = modalSize{Width: 80, Height: 25}
-	// modalSizeFullscreen: split-panel modals (environments, workspaces, marketplace).
-	modalSizeFullscreen = modalSize{Width: 120, Height: 40}
 )
 
 // createSizedModal creates a centered modal dialog with a standard size.
 func createSizedModal(p tview.Primitive, size modalSize, backgroundColor tcell.Color) tview.Primitive {
 	return createModal(p, size.Width, size.Height, backgroundColor)
+}
+
+// createFullscreenModal creates a modal whose content fills the terminal,
+// centered the same way as createSizedModal does for fixed-size modals (via
+// proportional spacers) instead of overflowing a fixed 120x40 box. The
+// content is sized to the current terminal width/height (minus a one-cell
+// margin) so it scales with the terminal rather than exceeding it.
+func createFullscreenModal(p tview.Primitive, backgroundColor tcell.Color) tview.Primitive {
+	width, height := terminalSize()
+	if width <= 0 || height <= 0 {
+		width, height = 120, 40
+	}
+	contentWidth := width - 2
+	contentHeight := height - 2
+	if contentWidth < 1 {
+		contentWidth = 1
+	}
+	if contentHeight < 1 {
+		contentHeight = 1
+	}
+
+	contentBackground := tview.NewBox().SetBackgroundColor(backgroundColor)
+
+	contentArea := tview.NewFlex().SetDirection(tview.FlexRow)
+	contentArea.AddItem(contentBackground, 0, 1, false)
+	contentArea.AddItem(p, contentHeight, 1, true)
+
+	// Mirror createModal's centering: fixed-size content box surrounded by
+	// proportional spacers that expand to fill the remaining screen.
+	modal := tview.NewFlex().
+		AddItem(nil, 0, 1, false).
+		AddItem(tview.NewFlex().SetDirection(tview.FlexRow).
+			AddItem(nil, 0, 1, false).
+			AddItem(contentArea, contentHeight, 1, true).
+			AddItem(nil, 0, 1, false), contentWidth, 1, false).
+		AddItem(nil, 0, 1, false)
+	modal.SetBackgroundColor(backgroundColor)
+	return modal
+}
+
+// terminalSize returns the current terminal dimensions, or zero values when
+// they have not been captured yet.
+func terminalSize() (int, int) {
+	terminalMu.RLock()
+	defer terminalMu.RUnlock()
+	return terminalWidth, terminalHeight
+}
+
+// setTerminalSize records the current terminal dimensions for fullscreen modals.
+func setTerminalSize(width, height int) {
+	terminalMu.Lock()
+	terminalWidth, terminalHeight = width, height
+	terminalMu.Unlock()
 }
 
 // showEnvironmentModal displays the environment variables modal
@@ -600,7 +660,7 @@ func showEnvironmentModal(
 		table.Select(1, 0)
 	}
 
-	modal := createSizedModal(content, modalSizeFullscreen, ui.Colors.Background)
+	modal := createFullscreenModal(content, ui.Colors.Background)
 	ui.Pages.AddPage("envVariables", modal, true, true)
 	ui.EnvModalEditor = envEditPanel
 	ui.EnvModalViewPanel = envViewPanel
