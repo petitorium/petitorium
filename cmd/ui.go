@@ -734,6 +734,7 @@ func createTabHeader(tabs []string, colors *ColorManager, onTabClick func(int)) 
 		tab.SetTextColor(colors.Foreground)
 		tab.SetTextAlign(tview.AlignCenter)
 		tab.SetBorder(false)
+		tab.SetWrap(false)
 
 		// Set initial text based on whether it's active
 		if i == activeTab {
@@ -761,6 +762,7 @@ func createTabHeader(tabs []string, colors *ColorManager, onTabClick func(int)) 
 			separator.SetBackgroundColor(colors.Background)
 			separator.SetTextColor(colors.Foreground)
 			separator.SetText("|")
+			separator.SetWrap(false)
 			tabHeader.AddItem(separator, 1, 0, false)
 		}
 	}
@@ -2658,10 +2660,13 @@ func createResponseInfoBar(colors *ColorManager, resp *HTTPResponse, lastTime *t
 	durationText.SetText(durationStr)
 	durationText.SetTextAlign(tview.AlignCenter)
 	durationWidth := utf8.RuneCountInString(durationStr)
-	if durationWidth < minDurationWidth {
-		durationWidth = minDurationWidth
-	}
+	durationWidth = max(durationWidth, minDurationWidth)
 	infoBar.AddItem(durationText, durationWidth, 0, false)
+
+	// Spacer between the duration and the time/dropdown so the two components
+	// don't visually run together.
+	timeSpacerWidth := 1
+	infoBar.AddItem(tview.NewBox().SetBackgroundColor(colors.Border), timeSpacerWidth, 0, false)
 
 	// Time: either the realtime "…ago" counter (no history) or the history
 	// dropdown, which embeds the same counter with a dropdown affordance.
@@ -2692,9 +2697,9 @@ func createResponseInfoBar(colors *ColorManager, resp *HTTPResponse, lastTime *t
 		infoBar.AddItem(timeText, timeWidth, 0, false)
 	}
 
-	totalWidth := statusTextSize + sizeWidth + durationWidth + timeWidth
+	totalWidth := statusTextSize + sizeWidth + durationWidth + timeSpacerWidth + timeWidth
 	if resp != nil && copyCallback != nil {
-		totalWidth = copyButtonSize + statusTextSize + sizeWidth + durationWidth + timeWidth
+		totalWidth = copyButtonSize + statusTextSize + sizeWidth + durationWidth + timeSpacerWidth + timeWidth
 	}
 	if resp != nil && saveCallback != nil {
 		totalWidth = totalWidth + saveButtonSize
