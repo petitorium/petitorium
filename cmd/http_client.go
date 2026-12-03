@@ -132,6 +132,10 @@ func SendRequest(method, urlStr, body string, contentType string, headers map[st
 	}
 
 	for key, value := range headers {
+		if strings.EqualFold(key, "Host") {
+			req.Host = value
+			continue
+		}
 		req.Header.Set(key, value)
 	}
 
