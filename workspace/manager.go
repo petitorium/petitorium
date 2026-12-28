@@ -505,6 +505,12 @@ func saveRequestFile(workspaceDir string, req *Request) error {
 // optional Git auto-sync. It is nil during startup migration and tests.
 var SaveHook func(workspaceName string)
 
+// SaveManagerHook, when non-nil, is invoked after every successful
+// SaveWorkspaceManager (the global workspaces.yaml registry). It is used by the
+// TUI layer to trigger global-scope Git auto-sync for workspace create/delete/
+// rename/switch operations. Nil during startup migration and tests.
+var SaveManagerHook func()
+
 // request only changes requests/<id>.yaml.
 func SaveRequest(ws *Workspace, requestID string) error {
 	if ws == nil || requestID == "" {
@@ -805,7 +811,14 @@ func SaveWorkspaceManager(manager *WorkspaceManager) error {
 		return err
 	}
 
-	return writeFileAtomic(path, data, 0o644)
+	if err := writeFileAtomic(path, data, 0o644); err != nil {
+		return err
+	}
+
+	if SaveManagerHook != nil {
+		SaveManagerHook()
+	}
+	return nil
 }
 
 func SaveWorkspace(workspace *Workspace) error {
