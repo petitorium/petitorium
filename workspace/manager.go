@@ -393,98 +393,393 @@ func trimResponseHistory(collections []Collection) {
 	trimCollection(collections)
 }
 
-// LoadWorkspaceByName loads a specific workspace by name
-func LoadWorkspaceByName(name string) (*Workspace, error) {
-	workspaceDir := getWorkspaceDir(name)
-	workspacePath := filepath.Join(workspaceDir, "workspace.yaml")
+// getRequestsDir returns the directory that holds one file per request.
+func getRequestsDir(name string) string {
+	return filepath.Join(getWorkspaceDir(name), "requests")
+}
 
-	// Try to load workspace metadata first
-	var workspace *Workspace
-	if workspaceData, err := os.ReadFile(workspacePath); err == nil {
-		if err := yaml.Unmarshal(workspaceData, &workspace); err == nil {
-			if workspace.Name != name {
-				workspace.Name = name
-				if updatedData, err := yaml.Marshal(workspace); err == nil {
-					os.WriteFile(workspacePath, updatedData, 0o644)
+// workspaceMetadataFile is the on-disk form of workspace.yaml. It intentionally
+// excludes Collections: collections are persisted in collections.yaml (index)
+// and requests/ (one file per request), so a single-request edit produces a
+// single-file Git diff.
+type workspaceMetadataFile struct {
+	Name                string        `yaml:"name"`
+	Description         string        `yaml:"description,omitempty"`
+	CookieJar           CookieJar     `yaml:"cookie_jar,omitempty"`
+	Environments        []Environment `yaml:"environments,omitempty"`
+	SelectedEnvironment string        `yaml:"selected_environment,omitempty"`
+	SelectedRequest     []string      `yaml:"selected_request,omitempty"`
+	CreatedAt           time.Time     `yaml:"created_at"`
+	UpdatedAt           time.Time     `yaml:"updated_at"`
+}
+
+// collectionIndexFile is the on-disk form of a collection in collections.yaml.
+// It references requests by stable ID instead of embedding their contents.
+type collectionIndexFile struct {
+	ID          string                `yaml:"id,omitempty"`
+	Name        string                `yaml:"name"`
+	RequestIDs  []string              `yaml:"request_ids,omitempty"`
+	Collections []collectionIndexFile `yaml:"collections,omitempty"`
+	Expanded    bool                  `yaml:"expanded,omitempty"`
+}
+
+// legacyWorkspaceFile captures the old on-disk workspace.yaml format, which
+// embedded collections inline. It is used only to migrate to the new layout.
+type legacyWorkspaceFile struct {
+	workspaceMetadataFile `yaml:",inline"`
+	Collections           []Collection `yaml:"collections,omitempty"`
+}
+
+func workspaceToMetadataFile(ws *Workspace) workspaceMetadataFile {
+	return workspaceMetadataFile{
+		Name:                ws.Name,
+		Description:         ws.Description,
+		CookieJar:           ws.CookieJar,
+		Environments:        ws.Environments,
+		SelectedEnvironment: ws.SelectedEnvironment,
+		SelectedRequest:     ws.SelectedRequest,
+		CreatedAt:           ws.CreatedAt,
+		UpdatedAt:           ws.UpdatedAt,
+	}
+}
+
+func metadataFileToWorkspace(m workspaceMetadataFile) *Workspace {
+	return &Workspace{
+		Name:                m.Name,
+		Description:         m.Description,
+		CookieJar:           m.CookieJar,
+		Environments:        m.Environments,
+		SelectedEnvironment: m.SelectedEnvironment,
+		SelectedRequest:     m.SelectedRequest,
+		CreatedAt:           m.CreatedAt,
+		UpdatedAt:           m.UpdatedAt,
+	}
+}
+
+func collectionsToIndex(collections []Collection) []collectionIndexFile {
+	index := make([]collectionIndexFile, 0, len(collections))
+	for _, col := range collections {
+		ci := collectionIndexFile{
+			ID:       col.ID,
+			Name:     col.Name,
+			Expanded: col.Expanded,
+		}
+		ci.RequestIDs = make([]string, 0, len(col.Requests))
+		for _, req := range col.Requests {
+			ci.RequestIDs = append(ci.RequestIDs, req.ID)
+		}
+		ci.Collections = collectionsToIndex(col.Collections)
+		index = append(index, ci)
+	}
+	return index
+}
+
+func collectRequestIDs(collections []Collection, ids map[string]bool) {
+	for i := range collections {
+		for j := range collections[i].Requests {
+			ids[collections[i].Requests[j].ID] = true
+		}
+		collectRequestIDs(collections[i].Collections, ids)
+	}
+}
+
+func saveRequestFile(workspaceDir string, req *Request) error {
+	if req.ID == "" {
+		return fmt.Errorf("cannot save request with empty ID")
+	}
+	dir := filepath.Join(workspaceDir, "requests")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	data, err := yaml.Marshal(req)
+	if err != nil {
+		return err
+	}
+	return writeFileAtomic(filepath.Join(dir, req.ID+".yaml"), data, 0o644)
+}
+
+// SaveRequest persists a single request to its own file without touching
+// workspace.yaml or collections.yaml. This keeps Git diffs granular: editing one
+// request only changes requests/<id>.yaml.
+func SaveRequest(ws *Workspace, requestID string) error {
+	if ws == nil || requestID == "" {
+		return fmt.Errorf("workspace and request ID are required")
+	}
+	req := FindRequestByID(&ws.Collections, requestID)
+	if req == nil {
+		return fmt.Errorf("request %q not found", requestID)
+	}
+	return saveRequestFile(getWorkspaceDir(ws.Name), req)
+}
+
+// syncRequestFiles writes every request in the tree to its own file and removes
+// orphaned request files no longer referenced by the tree.
+func syncRequestFiles(workspaceDir string, collections []Collection) error {
+	dir := filepath.Join(workspaceDir, "requests")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+
+	live := make(map[string]bool)
+	collectRequestIDs(collections, live)
+
+	var saveAll func(cols []Collection) error
+	saveAll = func(cols []Collection) error {
+		for i := range cols {
+			for j := range cols[i].Requests {
+				if err := saveRequestFile(workspaceDir, &cols[i].Requests[j]); err != nil {
+					return err
 				}
 			}
-			// Successfully loaded workspace metadata
-			// Load expansion state
-			if err := LoadExpansionState(&workspace.Collections); err != nil {
-				// Not critical
+			if err := saveAll(cols[i].Collections); err != nil {
+				return err
 			}
-			// Migrate: assign stable IDs to any items that lack them, default content
-			// types, and legacy tag formats.
-			modified := ensureIDs(workspace)
-			if migrateWorkspaceContentTypes(workspace) {
-				modified = true
+		}
+		return nil
+	}
+	if err := saveAll(collections); err != nil {
+		return err
+	}
+
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if !strings.HasSuffix(name, ".yaml") {
+			continue
+		}
+		if !live[strings.TrimSuffix(name, ".yaml")] {
+			if err := os.Remove(filepath.Join(dir, name)); err != nil {
+				return err
 			}
-			if modified {
-				if updatedData, err := yaml.Marshal(workspace); err == nil {
-					os.WriteFile(workspacePath, updatedData, 0o644)
-				}
-				collectionsPath := filepath.Join(workspaceDir, "collections.yaml")
-				if collectionsData, err := yaml.Marshal(workspace.Collections); err == nil {
-					os.WriteFile(collectionsPath, collectionsData, 0o644)
-				}
-			}
-			return workspace, nil
 		}
 	}
+	return nil
+}
 
-	// Fallback to old format: load collections and environments separately
-	collectionsPath := filepath.Join(workspaceDir, "collections.yaml")
-
-	if _, err := os.Stat(collectionsPath); os.IsNotExist(err) {
-		return nil, fmt.Errorf("workspace %s not found", name)
+func saveCollectionsIndex(workspaceDir string, collections []Collection) error {
+	data, err := yaml.Marshal(collectionsToIndex(collections))
+	if err != nil {
+		return err
 	}
+	return writeFileAtomic(filepath.Join(workspaceDir, "collections.yaml"), data, 0o644)
+}
 
-	data, err := os.ReadFile(collectionsPath)
+func loadRequestFile(workspaceDir, id string) (*Request, error) {
+	path := filepath.Join(workspaceDir, "requests", id+".yaml")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("request file for id %q: %w", id, err)
+	}
+	var req Request
+	if err := yaml.Unmarshal(data, &req); err != nil {
+		return nil, fmt.Errorf("request file for id %q: %w", id, err)
+	}
+	if req.ID == "" {
+		req.ID = id
+	}
+	return &req, nil
+}
+
+// loadCollectionsIndex reads collections.yaml and reconstructs the in-memory
+// collection tree, loading each request from requests/<id>.yaml.
+func loadCollectionsIndex(workspaceDir string) ([]Collection, error) {
+	data, err := os.ReadFile(filepath.Join(workspaceDir, "collections.yaml"))
 	if err != nil {
 		return nil, err
 	}
-
-	var collections []Collection
-	if err := yaml.Unmarshal(data, &collections); err != nil {
+	var index []collectionIndexFile
+	if err := yaml.Unmarshal(data, &index); err != nil {
 		return nil, err
 	}
 
-	// Load environments - use default environments since workspace.yaml should contain them
-	defaultEnvs := []Environment{
-		{
-			Name: "Base",
-			Variables: map[string]string{
-				"base_url": "https://api.example.com",
-			},
-		},
+	var build func(items []collectionIndexFile) ([]Collection, error)
+	build = func(items []collectionIndexFile) ([]Collection, error) {
+		if len(items) == 0 {
+			return nil, nil
+		}
+		collections := make([]Collection, 0, len(items))
+		for _, item := range items {
+			col := Collection{
+				ID:       item.ID,
+				Name:     item.Name,
+				Expanded: item.Expanded,
+			}
+			if len(item.RequestIDs) > 0 {
+				col.Requests = make([]Request, 0, len(item.RequestIDs))
+				for _, id := range item.RequestIDs {
+					req, err := loadRequestFile(workspaceDir, id)
+					if err != nil {
+						return nil, err
+					}
+					col.Requests = append(col.Requests, *req)
+				}
+			}
+			sub, err := build(item.Collections)
+			if err != nil {
+				return nil, err
+			}
+			col.Collections = sub
+			collections = append(collections, col)
+		}
+		return collections, nil
 	}
+	return build(index)
+}
 
-	workspace = &Workspace{
+func saveWorkspaceMetadata(workspace *Workspace) error {
+	data, err := yaml.Marshal(workspaceToMetadataFile(workspace))
+	if err != nil {
+		return err
+	}
+	workspaceDir := getWorkspaceDir(workspace.Name)
+	if err := os.MkdirAll(workspaceDir, 0o755); err != nil {
+		return err
+	}
+	return writeFileAtomic(filepath.Join(workspaceDir, "workspace.yaml"), data, 0o644)
+}
+
+// loadWorkspaceMetadata reads workspace.yaml and returns the workspace without
+// its collections (which are loaded separately from collections.yaml/requests).
+func loadWorkspaceMetadata(name string) (*Workspace, error) {
+	workspacePath := filepath.Join(getWorkspaceDir(name), "workspace.yaml")
+	data, err := os.ReadFile(workspacePath)
+	if err != nil {
+		return nil, err
+	}
+	var metadata workspaceMetadataFile
+	if err := yaml.Unmarshal(data, &metadata); err != nil {
+		return nil, err
+	}
+	workspace := metadataFileToWorkspace(metadata)
+	if workspace.Name != name {
+		workspace.Name = name
+		if err := saveWorkspaceMetadata(workspace); err != nil {
+			return nil, err
+		}
+	}
+	return workspace, nil
+}
+
+// loadLegacyWorkspace loads a workspace stored in the old format (collections
+// embedded inline in workspace.yaml and/or collections.yaml).
+func loadLegacyWorkspace(name, workspaceDir string) (*Workspace, error) {
+	workspace := &Workspace{
 		Name:                name,
-		Collections:         collections,
-		Environments:        defaultEnvs,
 		SelectedEnvironment: "",
 	}
 
-	// Load expansion state
-	if err := LoadExpansionState(&workspace.Collections); err != nil {
-		// Not critical
+	found := false
+	if data, err := os.ReadFile(filepath.Join(workspaceDir, "workspace.yaml")); err == nil {
+		var legacy legacyWorkspaceFile
+		if err := yaml.Unmarshal(data, &legacy); err == nil {
+			workspace = metadataFileToWorkspace(legacy.workspaceMetadataFile)
+			workspace.Collections = legacy.Collections
+			found = true
+		}
 	}
 
-	// Migrate existing requests to have stable IDs, default content types and tag formats
+	if len(workspace.Collections) == 0 {
+		if data, err := os.ReadFile(filepath.Join(workspaceDir, "collections.yaml")); err == nil {
+			var collections []Collection
+			if err := yaml.Unmarshal(data, &collections); err == nil {
+				workspace.Collections = collections
+				found = true
+			}
+		}
+	}
+
+	if !found {
+		return nil, fmt.Errorf("workspace %s not found", name)
+	}
+
+	if workspace.Name != name {
+		workspace.Name = name
+	}
+	if len(workspace.Environments) == 0 {
+		workspace.Environments = createDefaultEnvironments()
+	}
+
+	return workspace, nil
+}
+
+// migrateToRequestFiles rewrites a legacy workspace into the per-request layout:
+// collections.yaml becomes an index, requests are split into requests/<id>.yaml,
+// and workspace.yaml becomes metadata-only. Legacy files are kept as *.backup.
+func migrateToRequestFiles(workspaceDir string, workspace *Workspace) error {
+	ensureIDs(workspace)
+	migrateWorkspaceContentTypes(workspace)
+
+	for _, name := range []string{"collections.yaml", "workspace.yaml"} {
+		src := filepath.Join(workspaceDir, name)
+		if _, err := os.Stat(src); err == nil {
+			backup := src + ".backup"
+			if _, err := os.Stat(backup); os.IsNotExist(err) {
+				if err := os.Rename(src, backup); err != nil {
+					return err
+				}
+			}
+		}
+	}
+
+	return SaveWorkspace(workspace)
+}
+
+// finalizeWorkspaceLoad runs post-load migrations and restores expansion state.
+func finalizeWorkspaceLoad(workspace *Workspace) error {
 	modified := ensureIDs(workspace)
 	if migrateWorkspaceContentTypes(workspace) {
 		modified = true
 	}
 	if modified {
-		if updatedData, err := yaml.Marshal(workspace); err == nil {
-			os.WriteFile(workspacePath, updatedData, 0o644)
-		}
-		if collectionsData, err := yaml.Marshal(workspace.Collections); err == nil {
-			os.WriteFile(collectionsPath, collectionsData, 0o644)
+		if err := SaveWorkspace(workspace); err != nil {
+			return err
 		}
 	}
+	if err := LoadExpansionState(&workspace.Collections); err != nil {
+		// Not critical
+	}
+	return nil
+}
 
+// LoadWorkspaceByName loads a specific workspace by name.
+func LoadWorkspaceByName(name string) (*Workspace, error) {
+	workspaceDir := getWorkspaceDir(name)
+	requestsDir := filepath.Join(workspaceDir, "requests")
+
+	// New layout: per-request files. Load metadata, index, and request files.
+	if info, err := os.Stat(requestsDir); err == nil && info.IsDir() {
+		workspace, err := loadWorkspaceMetadata(name)
+		if err != nil {
+			return nil, err
+		}
+		collections, err := loadCollectionsIndex(workspaceDir)
+		if err != nil {
+			return nil, err
+		}
+		workspace.Collections = collections
+		if err := finalizeWorkspaceLoad(workspace); err != nil {
+			return nil, err
+		}
+		return workspace, nil
+	}
+
+	// Legacy layout: migrate inline requests to per-request files in place.
+	workspace, err := loadLegacyWorkspace(name, workspaceDir)
+	if err != nil {
+		return nil, err
+	}
+	if err := migrateToRequestFiles(workspaceDir, workspace); err != nil {
+		return nil, err
+	}
+	if err := LoadExpansionState(&workspace.Collections); err != nil {
+		// Not critical
+	}
 	return workspace, nil
 }
 
@@ -512,24 +807,23 @@ func SaveWorkspace(workspace *Workspace) error {
 		return err
 	}
 
-	// Save workspace metadata
-	workspacePath := filepath.Join(workspaceDir, "workspace.yaml")
+	// Save workspace metadata (collections are persisted separately).
 	workspace.UpdatedAt = time.Now()
-	workspaceData, err := yaml.Marshal(workspace)
+	metadataData, err := yaml.Marshal(workspaceToMetadataFile(workspace))
 	if err != nil {
 		return err
 	}
-	if err := writeFileAtomic(workspacePath, workspaceData, 0o644); err != nil {
+	if err := writeFileAtomic(filepath.Join(workspaceDir, "workspace.yaml"), metadataData, 0o644); err != nil {
 		return err
 	}
 
-	// Save collections
-	collectionsPath := filepath.Join(workspaceDir, "collections.yaml")
-	collectionsData, err := yaml.Marshal(workspace.Collections)
-	if err != nil {
+	// Save the collections index (tree + request IDs).
+	if err := saveCollectionsIndex(workspaceDir, workspace.Collections); err != nil {
 		return err
 	}
-	if err := writeFileAtomic(collectionsPath, collectionsData, 0o644); err != nil {
+
+	// Save each request to its own file and remove orphaned request files.
+	if err := syncRequestFiles(workspaceDir, workspace.Collections); err != nil {
 		return err
 	}
 

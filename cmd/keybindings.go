@@ -856,10 +856,10 @@ func openExternalEditor(ui *UIOrchestrator, event *tcell.EventKey) *tcell.EventK
 					saveCurrentRequest(ui.CurrentRequest, ui.WorkspaceData)
 				}, func(p tview.Primitive) { ui.App.SetFocus(p) }, ui.UpdateFooter)
 
-				// Persist the workspace directly, bypassing saveCurrentRequest's
+				// Persist the request directly, bypassing saveCurrentRequest's
 				// UI re-sync which can produce inconsistent state during Suspend
-				if ui.WorkspaceData != nil {
-					workspace.SaveWorkspace(ui.WorkspaceData)
+				if ui.WorkspaceData != nil && ui.CurrentRequest != nil {
+					workspace.SaveRequest(ui.WorkspaceData, ui.CurrentRequest.ID)
 				}
 
 				if currentHeadersList != nil {
@@ -916,10 +916,10 @@ func openExternalEditor(ui *UIOrchestrator, event *tcell.EventKey) *tcell.EventK
 					saveCurrentRequest(ui.CurrentRequest, ui.WorkspaceData)
 				}, func(p tview.Primitive) { ui.App.SetFocus(p) }, ui.UpdateFooter)
 
-				// Persist the workspace directly, bypassing saveCurrentRequest's
+				// Persist the request directly, bypassing saveCurrentRequest's
 				// UI re-sync which can produce inconsistent state during Suspend
-				if ui.WorkspaceData != nil {
-					workspace.SaveWorkspace(ui.WorkspaceData)
+				if ui.WorkspaceData != nil && ui.CurrentRequest != nil {
+					workspace.SaveRequest(ui.WorkspaceData, ui.CurrentRequest.ID)
 				}
 
 				if currentQueryParamsList != nil {

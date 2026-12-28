@@ -129,7 +129,7 @@ func saveCurrentRequest(currentRequest *workspace.Request, workspaceData *worksp
 			}
 		}
 
-		if err := workspace.SaveWorkspace(workspaceData); err != nil {
+		if err := workspace.SaveRequest(workspaceData, currentRequest.ID); err != nil {
 			// Handle error (could show in status or log)
 			return
 		}
