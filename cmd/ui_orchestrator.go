@@ -753,8 +753,8 @@ func SetupUI(workspaceData *workspace.Workspace, dataManager *DataManager, envir
 	leftSide.AddItem(workspacePanel, 3, 1, false)
 	leftSide.AddItem(environmentPanel, 3, 1, false)
 	leftSide.AddItem(cookiesPanel, 3, 1, false)
-	leftSide.AddItem(gitPanel, 3, 1, false)
 	leftSide.AddItem(collectionsTreeView, 0, 1, false)
+	leftSide.AddItem(gitPanel, 3, 1, false)
 
 	headersCycle = &HeadersCycle{
 		inputs:   []tview.Primitive{},
