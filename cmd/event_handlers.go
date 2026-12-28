@@ -3232,10 +3232,10 @@ func handleTabNavigation(ui *UIOrchestrator, event *tcell.EventKey) *tcell.Event
 			ui.NavResponseInTabHeaders = false
 			ui.NavCurrentSubchild = 0
 		} else {
-			// Tab should always move to next container (Workspace panel)
+			// Tab should always move to next container (Git panel)
 			// since we skip tab headers for faster navigation
-			ui.NavCurrentContainer = 0 // Workspace panel
-			ui.NavCurrentChild = 0     // WorkspaceSelector
+			ui.NavCurrentContainer = 7 // Git panel
+			ui.NavCurrentChild = 0     // GitConfigButton
 			ui.NavCurrentSubchild = 0
 			// Reset multipart and field row elements
 			ui.NavCurrentMultipartElement = 0
@@ -3255,7 +3255,7 @@ func handleTabNavigation(ui *UIOrchestrator, event *tcell.EventKey) *tcell.Event
 			} else {
 				// At last child, move to next container and reset child
 				ui.NavCurrentChild = 0
-				ui.NavCurrentContainer = (ui.NavCurrentContainer + 1) % 7 // 7 containers total
+				ui.NavCurrentContainer = (ui.NavCurrentContainer + 1) % 8 // 8 containers total
 				// If moving to container 6, ensure we skip headers
 				if ui.NavCurrentContainer == 6 {
 					ui.NavResponseInTabHeaders = false
@@ -3273,7 +3273,7 @@ func handleTabNavigation(ui *UIOrchestrator, event *tcell.EventKey) *tcell.Event
 			} else {
 				// At last child, move to next container and reset child
 				ui.NavCurrentChild = 0
-				ui.NavCurrentContainer = (ui.NavCurrentContainer + 1) % 7 // 7 containers total
+				ui.NavCurrentContainer = (ui.NavCurrentContainer + 1) % 8 // 8 containers total
 				// If moving to container 6, ensure we skip headers
 				if ui.NavCurrentContainer == 6 {
 					ui.NavResponseInTabHeaders = false
@@ -3558,7 +3558,7 @@ func handleBacktabNavigation(ui *UIOrchestrator, event *tcell.EventKey) *tcell.E
 			ui.NavCurrentSubchild = 0
 		} else {
 			// At first child, move to previous container
-			prevContainer := (ui.NavCurrentContainer - 1 + 7) % 7
+			prevContainer := (ui.NavCurrentContainer - 1 + 8) % 8
 			ui.NavCurrentContainer = prevContainer
 
 			if ui.NavCurrentContainer == 6 {
