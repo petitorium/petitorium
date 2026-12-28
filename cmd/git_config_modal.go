@@ -16,15 +16,23 @@ const gitModalPageName = "gitConfig"
 
 // gitSyncDir returns the directory a sync operation targets for the current
 // config scope.
-func gitSyncDir(ui *UIOrchestrator) string {
+// gitSyncDirFor returns the directory a sync operation targets for the current
+// config scope and the given workspace name.
+func gitSyncDirFor(workspaceName string) string {
 	if config.C.Git.SyncScope == "global" {
 		return config.AppDir
 	}
+	return filepath.Join(config.AppDir, "workspaces", workspaceName)
+}
+
+// gitSyncDir returns the directory a sync operation targets for the current
+// config scope and the active workspace.
+func gitSyncDir(ui *UIOrchestrator) string {
 	name := "Default"
 	if ui.WorkspaceData != nil && ui.WorkspaceData.Name != "" {
 		name = ui.WorkspaceData.Name
 	}
-	return filepath.Join(config.AppDir, "workspaces", name)
+	return gitSyncDirFor(name)
 }
 
 // refreshGitSummary updates the sidebar Git panel summary from the current

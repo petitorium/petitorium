@@ -1526,6 +1526,10 @@ func SetupUI(workspaceData *workspace.Workspace, dataManager *DataManager, envir
 	uiOrchestrator.RefreshCookiesSummary()
 	refreshGitSummary(uiOrchestrator)
 
+	// Wire auto-sync into the persistence layer once the app is fully up. The
+	// hook is nil during startup migration, so loading never triggers a sync.
+	installAutoSyncHook(uiOrchestrator)
+
 	// Set initial footer content
 	uiOrchestrator.UpdateFooter()
 

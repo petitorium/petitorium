@@ -500,6 +500,11 @@ func saveRequestFile(workspaceDir string, req *Request) error {
 
 // SaveRequest persists a single request to its own file without touching
 // workspace.yaml or collections.yaml. This keeps Git diffs granular: editing one
+// SaveHook, when non-nil, is invoked with the workspace name after every
+// successful SaveWorkspace or SaveRequest. The TUI layer uses it to trigger
+// optional Git auto-sync. It is nil during startup migration and tests.
+var SaveHook func(workspaceName string)
+
 // request only changes requests/<id>.yaml.
 func SaveRequest(ws *Workspace, requestID string) error {
 	if ws == nil || requestID == "" {
@@ -509,7 +514,13 @@ func SaveRequest(ws *Workspace, requestID string) error {
 	if req == nil {
 		return fmt.Errorf("request %q not found", requestID)
 	}
-	return saveRequestFile(getWorkspaceDir(ws.Name), req)
+	if err := saveRequestFile(getWorkspaceDir(ws.Name), req); err != nil {
+		return err
+	}
+	if SaveHook != nil {
+		SaveHook(ws.Name)
+	}
+	return nil
 }
 
 // syncRequestFiles writes every request in the tree to its own file and removes
@@ -830,6 +841,10 @@ func SaveWorkspace(workspace *Workspace) error {
 	// Save expansion state
 	if err := SaveExpansionState(&workspace.Collections); err != nil {
 		// Not critical
+	}
+
+	if SaveHook != nil {
+		SaveHook(workspace.Name)
 	}
 
 	return nil
