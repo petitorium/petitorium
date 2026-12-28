@@ -269,49 +269,49 @@ func deleteItemCommand(ui *UIOrchestrator) {
 // jumpToWorkspaceCommand is the command palette handler for "Jump to
 // Workspace". It focuses the workspace panel.
 func jumpToWorkspaceCommand(ui *UIOrchestrator) {
-	jumpToContainer(ui, 0)
+	jumpToContainer(ui, containerWorkspace)
 }
 
 // jumpToEnvironmentCommand is the command palette handler for "Jump to
 // Environment". It focuses the environment panel.
 func jumpToEnvironmentCommand(ui *UIOrchestrator) {
-	jumpToContainer(ui, 1)
+	jumpToContainer(ui, containerEnvironment)
 }
 
 // jumpToCookiesCommand is the command palette handler for "Jump to Cookies".
 // It focuses the cookies panel.
 func jumpToCookiesCommand(ui *UIOrchestrator) {
-	jumpToContainer(ui, 2)
+	jumpToContainer(ui, containerCookies)
 }
 
 // jumpToGitCommand is the command palette handler for "Jump to Git".
 // It focuses the Git sync panel.
 func jumpToGitCommand(ui *UIOrchestrator) {
-	jumpToContainer(ui, 7)
+	jumpToContainer(ui, containerGit)
 }
 
 // jumpToCollectionsCommand is the command palette handler for "Jump to
 // Collections". It focuses the collections tree.
 func jumpToCollectionsCommand(ui *UIOrchestrator) {
-	jumpToContainer(ui, 3)
+	jumpToContainer(ui, containerCollections)
 }
 
 // jumpToURLBarCommand is the command palette handler for "Jump to URL Bar".
 // It focuses the URL bar.
 func jumpToURLBarCommand(ui *UIOrchestrator) {
-	jumpToContainer(ui, 4)
+	jumpToContainer(ui, containerURLBar)
 }
 
 // jumpToRequestCommand is the command palette handler for "Jump to Request".
 // It focuses the request panel.
 func jumpToRequestCommand(ui *UIOrchestrator) {
-	jumpToContainer(ui, 5)
+	jumpToContainer(ui, containerRequest)
 }
 
 // jumpToResponseCommand is the command palette handler for "Jump to Response".
 // It focuses the response panel.
 func jumpToResponseCommand(ui *UIOrchestrator) {
-	jumpToContainer(ui, 6)
+	jumpToContainer(ui, containerResponse)
 }
 
 // showCollectionSearchModal opens the collection/request quick-search modal,

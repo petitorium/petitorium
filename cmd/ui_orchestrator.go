@@ -642,14 +642,14 @@ func SetupUI(workspaceData *workspace.Workspace, dataManager *DataManager, envir
 
 	// Panel indices
 	panelIndices := PanelIndices{
-		Workspace:   0,
-		Environment: 1,
-		Cookies:     2,
-		Collections: 3,
-		URLBar:      4,
-		Request:     5,
-		Response:    6,
-		Git:         7,
+		Workspace:   containerWorkspace,
+		Environment: containerEnvironment,
+		Cookies:     containerCookies,
+		Collections: containerCollections,
+		Git:         containerGit,
+		URLBar:      containerURLBar,
+		Request:     containerRequest,
+		Response:    containerResponse,
 	}
 
 	workspace := Workspace{
@@ -855,11 +855,11 @@ func SetupUI(workspaceData *workspace.Workspace, dataManager *DataManager, envir
 	// Track if content type dropdown is added (now in uiOrchestrator.dropdownAdded)
 
 	// Create main panels
-	mainPanels := []tview.Primitive{workspacePanel, environmentPanel, cookiesPanel, collectionsTreeView, methodURLBar, requestDataTabs, responsePanel, gitPanel}
+	mainPanels := []tview.Primitive{workspacePanel, environmentPanel, cookiesPanel, collectionsTreeView, gitPanel, methodURLBar, requestDataTabs, responsePanel}
 
 	mainCycle = &MainCycle{
 		panels:  mainPanels,
-		current: 3,
+		current: containerCollections,
 	}
 
 	// Custom focus handler that knows about special containers
@@ -1057,22 +1057,22 @@ func SetupUI(workspaceData *workspace.Workspace, dataManager *DataManager, envir
 		// Sync MainCycle.current with experimental container
 		// Map experimental container (0-6) to MainCycle panel indices
 		switch uiOrchestrator.NavCurrentContainer {
-		case 0:
+		case containerWorkspace:
 			uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Workspace
-		case 1:
+		case containerEnvironment:
 			uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Environment
-		case 2:
+		case containerCookies:
 			uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Cookies
-		case 3:
+		case containerCollections:
 			uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Collections
-		case 4:
-			uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.URLBar
-		case 5:
-			uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Request
-		case 6:
-			uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Response
-		case 7:
+		case containerGit:
 			uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Git
+		case containerURLBar:
+			uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.URLBar
+		case containerRequest:
+			uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Request
+		case containerResponse:
+			uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Response
 		}
 		// Also update CurrentFocus for compatibility with old code
 		uiOrchestrator.CurrentFocus = uiOrchestrator.MainCycle.current
@@ -1566,22 +1566,22 @@ func SetupUI(workspaceData *workspace.Workspace, dataManager *DataManager, envir
 							uiOrchestrator.NavCurrentContainer = newPanel
 							// Sync MainCycle.current with new panel
 							switch newPanel {
-							case 0:
+							case containerWorkspace:
 								uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Workspace
-							case 1:
+							case containerEnvironment:
 								uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Environment
-							case 2:
+							case containerCookies:
 								uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Cookies
-							case 3:
+							case containerCollections:
 								uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Collections
-							case 4:
-								uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.URLBar
-							case 5:
-								uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Request
-							case 6:
-								uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Response
-							case 7:
+							case containerGit:
 								uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Git
+							case containerURLBar:
+								uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.URLBar
+							case containerRequest:
+								uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Request
+							case containerResponse:
+								uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Response
 							}
 							uiOrchestrator.CurrentFocus = uiOrchestrator.MainCycle.current
 						}

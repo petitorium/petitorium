@@ -4,6 +4,21 @@ import (
 	"github.com/rivo/tview"
 )
 
+// Container indices for the main panel navigation cycle. NavCurrentContainer
+// and MainCycle.panels both use these indices, so they must stay in sync with
+// the order panels are added to mainPanels in ui_orchestrator.go.
+const (
+	containerWorkspace = iota
+	containerEnvironment
+	containerCookies
+	containerCollections
+	containerGit
+	containerURLBar
+	containerRequest
+	containerResponse
+	containerCount
+)
+
 // Cycle interface for Tab navigation
 type Cycle interface {
 	Next() tview.Primitive

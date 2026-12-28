@@ -297,7 +297,7 @@ func handleTabSwitch(ui *UIOrchestrator, event *tcell.EventKey, headerRows []*He
 		ui.CurrentTabIndex = targetTabIndex
 
 		// Update navigation state
-		if ui.NavCurrentContainer == 5 && ui.NavRequestInTabHeaders {
+		if ui.NavCurrentContainer == containerRequest && ui.NavRequestInTabHeaders {
 			ui.NavCurrentChild = targetTabIndex
 			// Update focus and footer for navigation
 			setFocusForCoordinates(ui)
@@ -320,7 +320,7 @@ func handleTabSwitch(ui *UIOrchestrator, event *tcell.EventKey, headerRows []*He
 
 		// Focus the appropriate tab content
 		// But not if we're in tab headers mode
-		if !(ui.NavCurrentContainer == 5 && ui.NavRequestInTabHeaders) {
+		if !(ui.NavCurrentContainer == containerRequest && ui.NavRequestInTabHeaders) {
 			switch targetTabIndex {
 			case 0: // Body tab
 				if ui.BodyEditMode {
@@ -351,7 +351,7 @@ func handleTabSwitch(ui *UIOrchestrator, event *tcell.EventKey, headerRows []*He
 		ui.CurrentResponseTabIndex = targetTabIndex
 
 		// Update navigation state
-		if ui.NavCurrentContainer == 6 && ui.NavResponseInTabHeaders {
+		if ui.NavCurrentContainer == containerResponse && ui.NavResponseInTabHeaders {
 			ui.NavCurrentChild = targetTabIndex
 			// Update focus and footer for navigation
 			setFocusForCoordinates(ui)
@@ -1035,65 +1035,65 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 
 	// Add focus handlers to update NavCurrentContainer when panels are clicked/focused
 	ui.WorkspaceSelector.SetFocusFunc(func() {
-		ui.NavCurrentContainer = 0
+		ui.NavCurrentContainer = containerWorkspace
 		ui.NavCurrentChild = 0
 		syncMainCycleWithExperimental(ui)
 		ui.UpdateFooter()
 	})
 	ui.WorkspaceConfigButton.SetFocusFunc(func() {
-		ui.NavCurrentContainer = 0
+		ui.NavCurrentContainer = containerWorkspace
 		ui.NavCurrentChild = 1
 		syncMainCycleWithExperimental(ui)
 		ui.UpdateFooter()
 		ui.WorkspaceConfigButton.Flash()
 	})
 	ui.EnvDropdown.SetFocusFunc(func() {
-		ui.NavCurrentContainer = 1
+		ui.NavCurrentContainer = containerEnvironment
 		ui.NavCurrentChild = 0
 		syncMainCycleWithExperimental(ui)
 		ui.UpdateFooter()
 	})
 	ui.EnvConfigButton.SetFocusFunc(func() {
-		ui.NavCurrentContainer = 1
+		ui.NavCurrentContainer = containerEnvironment
 		ui.NavCurrentChild = 1
 		syncMainCycleWithExperimental(ui)
 		ui.UpdateFooter()
 		ui.EnvConfigButton.Flash()
 	})
 	ui.CollectionsTreeView.SetFocusFunc(func() {
-		ui.NavCurrentContainer = 3
+		ui.NavCurrentContainer = containerCollections
 		ui.NavCurrentChild = 0
 		syncMainCycleWithExperimental(ui)
 		ui.UpdateFooter()
 	})
 	ui.MethodDropdown.SetFocusFunc(func() {
-		ui.NavCurrentContainer = 4
+		ui.NavCurrentContainer = containerURLBar
 		ui.NavCurrentChild = 0
 		syncMainCycleWithExperimental(ui)
 		ui.UpdateFooter()
 	})
 	ui.URLInput.SetFocusFunc(func() {
-		ui.NavCurrentContainer = 4
+		ui.NavCurrentContainer = containerURLBar
 		ui.NavCurrentChild = 1
 		syncMainCycleWithExperimental(ui)
 		ui.UpdateFooter()
 	})
 	ui.SendButton.SetFocusFunc(func() {
-		ui.NavCurrentContainer = 4
+		ui.NavCurrentContainer = containerURLBar
 		ui.NavCurrentChild = 2
 		syncMainCycleWithExperimental(ui)
 		ui.UpdateFooter()
 		ui.SendButton.Flash()
 	})
 	ui.CurlButton.SetFocusFunc(func() {
-		ui.NavCurrentContainer = 4
+		ui.NavCurrentContainer = containerURLBar
 		ui.NavCurrentChild = 3
 		syncMainCycleWithExperimental(ui)
 		ui.UpdateFooter()
 		ui.CurlButton.Flash()
 	})
 	ui.ContentTypeDropdown.SetFocusFunc(func() {
-		ui.NavCurrentContainer = 5
+		ui.NavCurrentContainer = containerRequest
 		ui.NavRequestInTabHeaders = false
 		ui.NavCurrentChild = 0
 		ui.NavCurrentSubchild = 0
@@ -1101,13 +1101,13 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 		ui.UpdateFooter()
 	})
 	ui.TabHeader.SetFocusFunc(func() {
-		ui.NavCurrentContainer = 5
+		ui.NavCurrentContainer = containerRequest
 		ui.NavRequestInTabHeaders = true
 		syncMainCycleWithExperimental(ui)
 		ui.UpdateFooter()
 	})
 	ui.BodyViewPanel.SetFocusFunc(func() {
-		ui.NavCurrentContainer = 5
+		ui.NavCurrentContainer = containerRequest
 		ui.NavRequestInTabHeaders = false
 		ui.NavCurrentChild = 0 // Body tab
 		// Use appropriate subchild index based on content type
@@ -1120,7 +1120,7 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 		ui.UpdateFooter()
 	})
 	ui.BodyEditPanel.SetFocusFunc(func() {
-		ui.NavCurrentContainer = 5
+		ui.NavCurrentContainer = containerRequest
 		ui.NavRequestInTabHeaders = false
 		ui.NavCurrentChild = 0    // Body tab
 		ui.NavCurrentSubchild = 1 // Edit panel
@@ -1128,13 +1128,13 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 		ui.UpdateFooter()
 	})
 	ui.ResponseTabHeader.SetFocusFunc(func() {
-		ui.NavCurrentContainer = 6
+		ui.NavCurrentContainer = containerResponse
 		ui.NavResponseInTabHeaders = true
 		syncMainCycleWithExperimental(ui)
 		ui.UpdateFooter()
 	})
 	ui.ResponsePreviewPanel.SetFocusFunc(func() {
-		ui.NavCurrentContainer = 6
+		ui.NavCurrentContainer = containerResponse
 		ui.NavResponseInTabHeaders = false
 		ui.NavCurrentChild = 0
 		syncMainCycleWithExperimental(ui)
@@ -1142,7 +1142,7 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 	})
 	if ui.MultipartAddButton != nil {
 		ui.MultipartAddButton.SetFocusFunc(func() {
-			ui.NavCurrentContainer = 5
+			ui.NavCurrentContainer = containerRequest
 			ui.NavRequestInTabHeaders = false
 			ui.NavCurrentChild = 0
 			ui.NavCurrentSubchild = 2
@@ -1154,7 +1154,7 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 	}
 	if ui.MultipartDeleteAllButton != nil {
 		ui.MultipartDeleteAllButton.SetFocusFunc(func() {
-			ui.NavCurrentContainer = 5
+			ui.NavCurrentContainer = containerRequest
 			ui.NavRequestInTabHeaders = false
 			ui.NavCurrentChild = 0
 			ui.NavCurrentSubchild = 2
@@ -1166,7 +1166,7 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 	}
 	if ui.AddHeaderButton != nil {
 		ui.AddHeaderButton.SetFocusFunc(func() {
-			ui.NavCurrentContainer = 5
+			ui.NavCurrentContainer = containerRequest
 			ui.NavRequestInTabHeaders = false
 			ui.NavCurrentChild = 3
 			ui.NavCurrentHeaderRowElement = 0
@@ -1177,7 +1177,7 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 	}
 	if ui.DeleteAllHeadersButton != nil {
 		ui.DeleteAllHeadersButton.SetFocusFunc(func() {
-			ui.NavCurrentContainer = 5
+			ui.NavCurrentContainer = containerRequest
 			ui.NavRequestInTabHeaders = false
 			ui.NavCurrentChild = 3
 			ui.NavCurrentHeaderRowElement = 1
@@ -1188,7 +1188,7 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 	}
 	if ui.AddQueryParamButton != nil {
 		ui.AddQueryParamButton.SetFocusFunc(func() {
-			ui.NavCurrentContainer = 5
+			ui.NavCurrentContainer = containerRequest
 			ui.NavRequestInTabHeaders = false
 			ui.NavCurrentChild = 2
 			ui.NavCurrentQueryParamRowElement = 0
@@ -1199,7 +1199,7 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 	}
 	if ui.DeleteAllQueryParamsButton != nil {
 		ui.DeleteAllQueryParamsButton.SetFocusFunc(func() {
-			ui.NavCurrentContainer = 5
+			ui.NavCurrentContainer = containerRequest
 			ui.NavRequestInTabHeaders = false
 			ui.NavCurrentChild = 2
 			ui.NavCurrentQueryParamRowElement = 1
@@ -1210,7 +1210,7 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 	}
 	if ui.CookiesConfigButton != nil {
 		ui.CookiesConfigButton.SetFocusFunc(func() {
-			ui.NavCurrentContainer = 2
+			ui.NavCurrentContainer = containerCookies
 			ui.NavCurrentChild = 0
 			syncMainCycleWithExperimental(ui)
 			ui.UpdateFooter()
@@ -1219,7 +1219,7 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 	}
 	if ui.GitConfigButton != nil {
 		ui.GitConfigButton.SetFocusFunc(func() {
-			ui.NavCurrentContainer = 7
+			ui.NavCurrentContainer = containerGit
 			ui.NavCurrentChild = 0
 			syncMainCycleWithExperimental(ui)
 			ui.UpdateFooter()
@@ -1233,7 +1233,7 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 		// Most tview components have it.
 		if component, ok := ui.ResponseHeadersPanel.(interface{ SetFocusFunc(func()) *tview.Box }); ok {
 			component.SetFocusFunc(func() {
-				ui.NavCurrentContainer = 6
+				ui.NavCurrentContainer = containerResponse
 				ui.NavResponseInTabHeaders = false
 				ui.NavCurrentChild = 1
 				syncMainCycleWithExperimental(ui)
@@ -1243,7 +1243,7 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 	}
 	if ui.ResponseCookiesPanel != nil {
 		ui.ResponseCookiesPanel.SetFocusFunc(func() {
-			ui.NavCurrentContainer = 6
+			ui.NavCurrentContainer = containerResponse
 			ui.NavResponseInTabHeaders = false
 			ui.NavCurrentChild = 2
 			syncMainCycleWithExperimental(ui)
@@ -1252,7 +1252,7 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 	}
 	if ui.ResponseTimelinePanel != nil {
 		ui.ResponseTimelinePanel.SetFocusFunc(func() {
-			ui.NavCurrentContainer = 6
+			ui.NavCurrentContainer = containerResponse
 			ui.NavResponseInTabHeaders = false
 			ui.NavCurrentChild = 3
 			syncMainCycleWithExperimental(ui)
@@ -2228,22 +2228,22 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 // getMaxChildForContainer returns the maximum child index for a given container
 func getMaxChildForContainer(container int) int {
 	switch container {
-	case 0: // Workspace
+	case containerWorkspace:
 		return 1 // WorkspaceSelector (0), WorkspaceMenu (1)
-	case 1: // Environment
+	case containerEnvironment:
 		return 1 // EnvironmentSelector (0), EnvironmentMenu (1)
-	case 2: // Cookies
+	case containerCookies:
 		return 0 // Single content area (cookies list)
-	case 3: // Collections
+	case containerCollections:
 		return 0 // Only TreeView (0)
-	case 4: // URLBar
-		return 3 // MethodDropdown (0), URLInput (1), SendButton (2), CurlButton (3)
-	case 5: // Request
-		return 2 // BodyTab (0), QueryTab (1), HeadersTab (2)
-	case 6: // Response
-		return 3 // PreviewTab (0), HeadersTab (1), CookiesTab (2), TimelineTab (3)
-	case 7: // Git
+	case containerGit:
 		return 0 // Single config button
+	case containerURLBar:
+		return 3 // MethodDropdown (0), URLInput (1), SendButton (2), CurlButton (3)
+	case containerRequest:
+		return 2 // BodyTab (0), QueryTab (1), HeadersTab (2)
+	case containerResponse:
+		return 3 // PreviewTab (0), HeadersTab (1), CookiesTab (2), TimelineTab (3)
 	default:
 		return 0
 	}
@@ -2252,22 +2252,22 @@ func getMaxChildForContainer(container int) int {
 // getContainerName returns the name of a container by index
 func getContainerName(container int) string {
 	switch container {
-	case 0:
+	case containerWorkspace:
 		return "Workspace"
-	case 1:
+	case containerEnvironment:
 		return "Environment"
-	case 2:
+	case containerCookies:
 		return "Cookies"
-	case 3:
+	case containerCollections:
 		return "Collections"
-	case 4:
-		return "URLBar"
-	case 5:
-		return "Request"
-	case 6:
-		return "Response"
-	case 7:
+	case containerGit:
 		return "Git"
+	case containerURLBar:
+		return "URLBar"
+	case containerRequest:
+		return "Request"
+	case containerResponse:
+		return "Response"
 	default:
 		return "Unknown"
 	}
@@ -2276,7 +2276,7 @@ func getContainerName(container int) string {
 // hasSubchildren returns true if a container/child combination has subchildren
 func hasSubchildren(container, child int, ui *UIOrchestrator) bool {
 	// Request BodyTab (container 5, child 0) has subchildren when not in tab headers mode
-	if container == 5 {
+	if container == containerRequest {
 		// All request tabs can be considered to have subchildren in the new navigation model
 		// because we want to enter them (except maybe empty ones, but for now allow entry)
 		return !ui.NavRequestInTabHeaders
@@ -2286,7 +2286,7 @@ func hasSubchildren(container, child int, ui *UIOrchestrator) bool {
 
 // getMaxSubchildForChild returns the maximum subchild index for a given container/child
 func getMaxSubchildForChild(container, child int, ui *UIOrchestrator) int {
-	if container == 5 { // Request Panel
+	if container == containerRequest { // Request Panel
 		switch child {
 		case 0: // Body Tab
 			// Check current content type to determine which subchildren are relevant
@@ -2442,10 +2442,10 @@ func getPrevValidSubchild(currentSubchild int, ui *UIOrchestrator) int {
 
 // syncExperimentalChildWithCurrentTab syncs experimental child with current tab index when in tab headers mode
 func syncExperimentalChildWithCurrentTab(ui *UIOrchestrator) {
-	if ui.NavCurrentContainer == 5 && ui.NavRequestInTabHeaders {
+	if ui.NavCurrentContainer == containerRequest && ui.NavRequestInTabHeaders {
 		// Request panel tab headers mode
 		ui.NavCurrentChild = ui.CurrentTabIndex
-	} else if ui.NavCurrentContainer == 6 && ui.NavResponseInTabHeaders {
+	} else if ui.NavCurrentContainer == containerResponse && ui.NavResponseInTabHeaders {
 		// Response panel tab headers mode
 		ui.NavCurrentChild = ui.CurrentResponseTabIndex
 	}
@@ -2457,22 +2457,22 @@ func syncMainCycleWithExperimental(ui *UIOrchestrator) {
 
 	// Map experimental container to MainCycle panel index
 	switch ui.NavCurrentContainer {
-	case 0:
+	case containerWorkspace:
 		ui.MainCycle.current = ui.PanelIndices.Workspace
-	case 1:
+	case containerEnvironment:
 		ui.MainCycle.current = ui.PanelIndices.Environment
-	case 2:
+	case containerCookies:
 		ui.MainCycle.current = ui.PanelIndices.Cookies
-	case 3:
+	case containerCollections:
 		ui.MainCycle.current = ui.PanelIndices.Collections
-	case 4:
-		ui.MainCycle.current = ui.PanelIndices.URLBar
-	case 5:
-		ui.MainCycle.current = ui.PanelIndices.Request
-	case 6:
-		ui.MainCycle.current = ui.PanelIndices.Response
-	case 7:
+	case containerGit:
 		ui.MainCycle.current = ui.PanelIndices.Git
+	case containerURLBar:
+		ui.MainCycle.current = ui.PanelIndices.URLBar
+	case containerRequest:
+		ui.MainCycle.current = ui.PanelIndices.Request
+	case containerResponse:
+		ui.MainCycle.current = ui.PanelIndices.Response
 	}
 
 	// Also update CurrentFocus for compatibility with old code
@@ -2488,8 +2488,8 @@ func setFocusForCoordinates(ui *UIOrchestrator) {
 	syncExperimentalChildWithCurrentTab(ui)
 
 	// Bounds checking
-	if ui.NavCurrentContainer < 0 || ui.NavCurrentContainer > 7 {
-		ui.NavCurrentContainer = 0
+	if ui.NavCurrentContainer < 0 || ui.NavCurrentContainer >= containerCount {
+		ui.NavCurrentContainer = containerWorkspace
 	}
 	maxChild := getMaxChildForContainer(ui.NavCurrentContainer)
 	if ui.NavCurrentChild < 0 || ui.NavCurrentChild > maxChild {
@@ -2497,7 +2497,7 @@ func setFocusForCoordinates(ui *UIOrchestrator) {
 	}
 
 	switch ui.NavCurrentContainer {
-	case 0: // Workspace panel
+	case containerWorkspace: // Workspace panel
 		switch ui.NavCurrentChild {
 		case 0: // WorkspaceSelector
 			ui.App.SetFocus(ui.WorkspaceSelector)
@@ -2509,7 +2509,7 @@ func setFocusForCoordinates(ui *UIOrchestrator) {
 			ui.App.SetFocus(ui.WorkspaceSelector)
 		}
 
-	case 1: // Environment panel
+	case containerEnvironment: // Environment panel
 		switch ui.NavCurrentChild {
 		case 0: // EnvironmentSelector
 			ui.App.SetFocus(ui.EnvDropdown)
@@ -2521,16 +2521,16 @@ func setFocusForCoordinates(ui *UIOrchestrator) {
 			ui.App.SetFocus(ui.EnvDropdown)
 		}
 
-	case 2: // Cookies panel
+	case containerCookies: // Cookies panel
 		// Only the config button is focusable in the main UI; the cookie jar
 		// editor opens in a modal via the config button.
 		ui.App.SetFocus(ui.CookiesConfigButton)
 
-	case 3: // Collections panel
+	case containerCollections: // Collections panel
 		// Only child 0: CollectionsTreeView
 		ui.App.SetFocus(ui.CollectionsTreeView)
 
-	case 4: // URLBar panel
+	case containerURLBar: // URLBar panel
 		switch ui.NavCurrentChild {
 		case 0: // MethodDropdown
 			ui.App.SetFocus(ui.MethodDropdown)
@@ -2546,7 +2546,7 @@ func setFocusForCoordinates(ui *UIOrchestrator) {
 			ui.App.SetFocus(ui.MethodDropdown)
 		}
 
-	case 5: // Request panel
+	case containerRequest: // Request panel
 		if ui.NavRequestInTabHeaders {
 			// Sync experimental child with current tab index
 			ui.NavCurrentChild = ui.CurrentTabIndex
@@ -2557,7 +2557,7 @@ func setFocusForCoordinates(ui *UIOrchestrator) {
 			switch ui.NavCurrentChild {
 			case 0: // BodyTab (has subchildren)
 				// Handle BodyTab subchildren with bounds checking
-				maxSubchild := getMaxSubchildForChild(5, 0, ui)
+				maxSubchild := getMaxSubchildForChild(containerRequest, 0, ui)
 				if ui.NavCurrentSubchild < 0 || ui.NavCurrentSubchild > maxSubchild {
 					ui.NavCurrentSubchild = 0
 				}
@@ -2945,7 +2945,7 @@ func setFocusForCoordinates(ui *UIOrchestrator) {
 			}
 		}
 
-	case 6: // Response panel
+	case containerResponse: // Response panel
 		if ui.NavResponseInTabHeaders {
 			// Sync experimental child with current response tab index
 			ui.NavCurrentChild = ui.CurrentResponseTabIndex
@@ -2969,14 +2969,14 @@ func setFocusForCoordinates(ui *UIOrchestrator) {
 			}
 		}
 
-	case 7: // Git panel
+	case containerGit: // Git panel
 		// Only the config button is focusable in the main UI; the git config
 		// editor opens in a modal via the config button.
 		ui.App.SetFocus(ui.GitConfigButton)
 
 	default:
 		// Should never happen due to bounds checking above, but just in case
-		ui.NavCurrentContainer = 0
+		ui.NavCurrentContainer = containerWorkspace
 		ui.NavCurrentChild = 0
 		ui.NavCurrentSubchild = 0
 		ui.App.SetFocus(ui.WorkspaceSelector)
@@ -2993,7 +2993,7 @@ func handleTabNavigation(ui *UIOrchestrator, event *tcell.EventKey) *tcell.Event
 	}
 
 	// Ensure Request panel starts at tab headers when entered from elsewhere
-	if ui.NavCurrentContainer != 5 {
+	if ui.NavCurrentContainer != containerRequest {
 		ui.NavRequestInTabHeaders = true
 	}
 
@@ -3001,7 +3001,7 @@ func handleTabNavigation(ui *UIOrchestrator, event *tcell.EventKey) *tcell.Event
 	previousContainer := ui.NavCurrentContainer
 
 	// Special handling for Request panel (container 5)
-	if ui.NavCurrentContainer == 5 {
+	if ui.NavCurrentContainer == containerRequest {
 		// Request panel navigation logic (New Active Tab Logic)
 
 		// 1. Sync NavCurrentChild with the actual active tab
@@ -3071,7 +3071,7 @@ func handleTabNavigation(ui *UIOrchestrator, event *tcell.EventKey) *tcell.Event
 
 							if ui.NavCurrentMultipartElement >= maxMultipartElement {
 								// Exit to Response Panel
-								ui.NavCurrentContainer = 6
+								ui.NavCurrentContainer = containerResponse
 								ui.NavResponseInTabHeaders = false
 								ui.NavRequestInTabHeaders = true // Reset for next entry
 							}
@@ -3089,14 +3089,14 @@ func handleTabNavigation(ui *UIOrchestrator, event *tcell.EventKey) *tcell.Event
 						}
 						if ui.NavCurrentMultipartElement >= maxMultipartElement {
 							// Exit to Response Panel
-							ui.NavCurrentContainer = 6
+							ui.NavCurrentContainer = containerResponse
 							ui.NavResponseInTabHeaders = false
 							ui.NavRequestInTabHeaders = true // Reset for next entry
 						}
 					}
 				} else {
 					// Standard Body Tab Navigation
-					maxSubchild := getMaxSubchildForChild(5, 0, ui)
+					maxSubchild := getMaxSubchildForChild(containerRequest, 0, ui)
 
 					if ui.NavCurrentSubchild < maxSubchild {
 						ui.NavCurrentSubchild = getNextValidSubchild(ui.NavCurrentSubchild, ui)
@@ -3105,7 +3105,7 @@ func handleTabNavigation(ui *UIOrchestrator, event *tcell.EventKey) *tcell.Event
 						ui.NavCurrentFieldRowElement = 0
 					} else {
 						// End of Tab -> Go to Response Panel
-						ui.NavCurrentContainer = 6
+						ui.NavCurrentContainer = containerResponse
 						ui.NavResponseInTabHeaders = false
 						ui.NavRequestInTabHeaders = true // Reset for next entry
 					}
@@ -3143,7 +3143,7 @@ func handleTabNavigation(ui *UIOrchestrator, event *tcell.EventKey) *tcell.Event
 						}
 						if ui.NavCurrentHeaderRowElement >= maxHeaderRowElement {
 							// Exit to Response Panel
-							ui.NavCurrentContainer = 6
+							ui.NavCurrentContainer = containerResponse
 							ui.NavResponseInTabHeaders = false
 							ui.NavRequestInTabHeaders = true // Reset for next entry
 						}
@@ -3157,7 +3157,7 @@ func handleTabNavigation(ui *UIOrchestrator, event *tcell.EventKey) *tcell.Event
 					if ui.NavCurrentHeaderRowElement == 2 {
 						if currentHeaderRows == nil || len(currentHeaderRows) == 0 {
 							// Exit to Response Panel
-							ui.NavCurrentContainer = 6
+							ui.NavCurrentContainer = containerResponse
 							ui.NavResponseInTabHeaders = false
 							ui.NavRequestInTabHeaders = true // Reset for next entry
 						}
@@ -3196,7 +3196,7 @@ func handleTabNavigation(ui *UIOrchestrator, event *tcell.EventKey) *tcell.Event
 						}
 						if ui.NavCurrentQueryParamRowElement >= maxQueryParamRowElement {
 							// Exit to Response Panel
-							ui.NavCurrentContainer = 6
+							ui.NavCurrentContainer = containerResponse
 							ui.NavResponseInTabHeaders = false
 							ui.NavRequestInTabHeaders = true // Reset for next entry
 						}
@@ -3210,7 +3210,7 @@ func handleTabNavigation(ui *UIOrchestrator, event *tcell.EventKey) *tcell.Event
 					if ui.NavCurrentQueryParamRowElement == 2 {
 						if currentQueryRows == nil || len(currentQueryRows) == 0 {
 							// Exit to Response Panel
-							ui.NavCurrentContainer = 6
+							ui.NavCurrentContainer = containerResponse
 							ui.NavResponseInTabHeaders = false
 							ui.NavRequestInTabHeaders = true // Reset for next entry
 						}
@@ -3219,23 +3219,22 @@ func handleTabNavigation(ui *UIOrchestrator, event *tcell.EventKey) *tcell.Event
 
 			default: // Others
 				// Simple navigation: if in content, Tab goes to Response Panel
-				ui.NavCurrentContainer = 6
+				ui.NavCurrentContainer = containerResponse
 				ui.NavResponseInTabHeaders = false
 				ui.NavRequestInTabHeaders = true // Reset for next entry
 			}
 		}
 
-	} else if ui.NavCurrentContainer == 6 {
+	} else if ui.NavCurrentContainer == containerResponse {
 		// Response panel navigation logic
 		if ui.NavResponseInTabHeaders {
 			// If we somehow got into tab headers (e.g. via mouse), Tab enters content
 			ui.NavResponseInTabHeaders = false
 			ui.NavCurrentSubchild = 0
 		} else {
-			// Tab should always move to next container (Git panel)
-			// since we skip tab headers for faster navigation
-			ui.NavCurrentContainer = 7 // Git panel
-			ui.NavCurrentChild = 0     // GitConfigButton
+			// Tab wraps from Response back to Workspace
+			ui.NavCurrentContainer = containerWorkspace
+			ui.NavCurrentChild = 0
 			ui.NavCurrentSubchild = 0
 			// Reset multipart and field row elements
 			ui.NavCurrentMultipartElement = 0
@@ -3255,9 +3254,9 @@ func handleTabNavigation(ui *UIOrchestrator, event *tcell.EventKey) *tcell.Event
 			} else {
 				// At last child, move to next container and reset child
 				ui.NavCurrentChild = 0
-				ui.NavCurrentContainer = (ui.NavCurrentContainer + 1) % 8 // 8 containers total
+				ui.NavCurrentContainer = (ui.NavCurrentContainer + 1) % containerCount // 8 containers total
 				// If moving to container 6, ensure we skip headers
-				if ui.NavCurrentContainer == 6 {
+				if ui.NavCurrentContainer == containerResponse {
 					ui.NavResponseInTabHeaders = false
 				}
 			}
@@ -3273,9 +3272,9 @@ func handleTabNavigation(ui *UIOrchestrator, event *tcell.EventKey) *tcell.Event
 			} else {
 				// At last child, move to next container and reset child
 				ui.NavCurrentChild = 0
-				ui.NavCurrentContainer = (ui.NavCurrentContainer + 1) % 8 // 8 containers total
+				ui.NavCurrentContainer = (ui.NavCurrentContainer + 1) % containerCount // 8 containers total
 				// If moving to container 6, ensure we skip headers
-				if ui.NavCurrentContainer == 6 {
+				if ui.NavCurrentContainer == containerResponse {
 					ui.NavResponseInTabHeaders = false
 				}
 			}
@@ -3319,7 +3318,7 @@ func handleBacktabNavigation(ui *UIOrchestrator, event *tcell.EventKey) *tcell.E
 	}
 
 	// Ensure Request panel starts at tab headers when entered from elsewhere
-	if ui.NavCurrentContainer != 5 {
+	if ui.NavCurrentContainer != containerRequest {
 		ui.NavRequestInTabHeaders = true
 	}
 
@@ -3327,7 +3326,7 @@ func handleBacktabNavigation(ui *UIOrchestrator, event *tcell.EventKey) *tcell.E
 	previousContainer := ui.NavCurrentContainer
 
 	// Special handling for Request panel (container 5)
-	if ui.NavCurrentContainer == 5 {
+	if ui.NavCurrentContainer == containerRequest {
 		// Request panel backtab navigation logic
 		// Sync with current tab
 		ui.NavCurrentChild = ui.CurrentTabIndex
@@ -3335,9 +3334,9 @@ func handleBacktabNavigation(ui *UIOrchestrator, event *tcell.EventKey) *tcell.E
 		if ui.NavRequestInTabHeaders {
 			// We're in tab headers mode
 			// Backtab should move to previous container (URLBar)
-			ui.NavCurrentContainer = 4                      // URLBar panel
-			ui.NavCurrentChild = getMaxChildForContainer(4) // Last child of URLBar
-			ui.NavRequestInTabHeaders = true                // Reset for Request panel
+			ui.NavCurrentContainer = containerURLBar                      // URLBar panel
+			ui.NavCurrentChild = getMaxChildForContainer(containerURLBar) // Last child of URLBar
+			ui.NavRequestInTabHeaders = true                              // Reset for Request panel
 			ui.NavCurrentSubchild = 0
 		} else {
 			// We're in tab content mode
@@ -3463,13 +3462,13 @@ func handleBacktabNavigation(ui *UIOrchestrator, event *tcell.EventKey) *tcell.E
 				ui.NavRequestInTabHeaders = true
 			}
 		}
-	} else if ui.NavCurrentContainer == 6 {
+	} else if ui.NavCurrentContainer == containerResponse {
 		// Response panel backtab navigation logic
 		// Skip tab headers and go directly to previous container (Request panel)
 		// AND TARGET THE ACTIVE TAB's LAST ELEMENT
 
-		ui.NavCurrentContainer = 5              // Request panel
-		ui.NavCurrentChild = ui.CurrentTabIndex // Active Tab
+		ui.NavCurrentContainer = containerRequest // Request panel
+		ui.NavCurrentChild = ui.CurrentTabIndex   // Active Tab
 
 		// We want to enter content mode, at the end
 		ui.NavRequestInTabHeaders = false
@@ -3478,7 +3477,7 @@ func handleBacktabNavigation(ui *UIOrchestrator, event *tcell.EventKey) *tcell.E
 		switch ui.NavCurrentChild {
 		case 0: // Body
 			// Set to last subchild
-			ui.NavCurrentSubchild = getMaxSubchildForChild(5, 0, ui) // e.g. 3 (NoBody) or 2 (Multipart)
+			ui.NavCurrentSubchild = getMaxSubchildForChild(containerRequest, 0, ui) // e.g. 3 (NoBody) or 2 (Multipart)
 
 			// If multipart, set to last element
 			if ui.NavCurrentSubchild == 2 && getCurrentContentType(ui) == "Multipart" {
@@ -3558,10 +3557,10 @@ func handleBacktabNavigation(ui *UIOrchestrator, event *tcell.EventKey) *tcell.E
 			ui.NavCurrentSubchild = 0
 		} else {
 			// At first child, move to previous container
-			prevContainer := (ui.NavCurrentContainer - 1 + 8) % 8
+			prevContainer := (ui.NavCurrentContainer - 1 + containerCount) % containerCount
 			ui.NavCurrentContainer = prevContainer
 
-			if ui.NavCurrentContainer == 6 {
+			if ui.NavCurrentContainer == containerResponse {
 				// Entering Response from Workspace
 				ui.NavCurrentChild = ui.CurrentResponseTabIndex
 				ui.NavResponseInTabHeaders = false // Enter content
