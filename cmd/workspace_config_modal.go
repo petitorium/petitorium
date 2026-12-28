@@ -360,7 +360,7 @@ func showWorkspaceModal(ui *UIOrchestrator) {
 	ui.EnterModal()
 
 	ui.Pages.RemovePage(workspaceConfigPageName)
-	ui.Pages.AddPage(workspaceConfigPageName, createFullscreenModal(m, ui.Colors.Background), true, true)
+	ui.Pages.AddPage(workspaceConfigPageName, createSizedModal(m, modalSizeFullscreen, ui.Colors.Background), true, true)
 	ui.UpdateFooter()
 	ui.App.SetFocus(m.searchField)
 }

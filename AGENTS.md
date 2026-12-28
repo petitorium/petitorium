@@ -119,7 +119,7 @@ All modals must use one of the standard sizes defined in `cmd/modals.go` via `cr
 | `modalSizeEditor` | 60x15 | multi-field forms (new request, duplicate request, move item) |
 | `modalSizeSearch` | 100x20 | search overlays with a results list |
 | `modalSizeLarge` | 80x25 | complex editors (tag editor, command runner, file pickers) |
-| `modalSizeFullscreen` | 120x40 | split-panel modals (environments, workspaces, marketplace) |
+| `modalSizeFullscreen` | 120x20 | split-panel modals (environments, workspaces, cookies, marketplace) |
 
 Only fall back to `createModal` with explicit dimensions when the height must adapt to the content (e.g. a list sized to its number of entries, as in the tag picker and plugin version picker).
 

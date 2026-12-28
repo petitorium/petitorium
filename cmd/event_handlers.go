@@ -2501,7 +2501,7 @@ func setFocusForCoordinates(ui *UIOrchestrator) {
 
 	case 2: // Cookies panel
 		// Only the config button is focusable in the main UI; the cookie jar
-		// editor opens in a fullscreen modal via the config button.
+		// editor opens in a modal via the config button.
 		ui.App.SetFocus(ui.CookiesConfigButton)
 
 	case 3: // Collections panel
