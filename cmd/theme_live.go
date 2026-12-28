@@ -206,6 +206,9 @@ func recolorCustomButton(cb *CustomButton, c *ColorManager) {
 // recolorIconButton applies the icon-only palette to a config button so only
 // its icon is visible against the panel background while keeping its handlers.
 func recolorIconButton(cb *CustomButton, c *ColorManager) {
+	if cb == nil {
+		return
+	}
 	cb.SetBackgroundColor(c.Background)
 	cb.SetBackgroundColorActivated(c.Background)
 	cb.SetDisabledBackgroundColor(c.Background)
