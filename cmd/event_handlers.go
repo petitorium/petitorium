@@ -720,7 +720,7 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 		setQueryParamsInUI(ui.Colors, nil, func() { saveCurrentRequest(ui.CurrentRequest, ui.WorkspaceData) }, func(p tview.Primitive) { ui.App.SetFocus(p) }, ui.UpdateFooter)
 
 		ui.LastResponse = nil
-		updateResponseTabs(nil, nil, ui.Response, ui.ResponseTabHeader, &ui.ResponseInfoBar, &ui.ResponseTimeText, &ui.LastResponseTime, ui.ResponsePreviewPanel, ui.ResponseHeadersPanel, ui.ResponseCookiesPanel, ui.ResponseTimelinePanel, ui.Colors, ui.CopyResponse, ui.SaveResponse)
+		updateResponseTabs(nil, nil, nil, ui.Response, ui.ResponseTabHeader, &ui.ResponseInfoBar, &ui.ResponseTimeText, &ui.ResponseHistoryDropdown, &ui.LastResponseTime, ui.ResponsePreviewPanel, ui.ResponseHeadersPanel, ui.ResponseCookiesPanel, ui.ResponseTimelinePanel, ui.Colors, ui.CopyResponse, ui.SaveResponse)
 
 		// Restore selection state for the new workspace
 		currentNode := ui.CollectionsTreeView.GetCurrentNode()
@@ -999,29 +999,12 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 					updateMultipartFieldsFromBody(ui.CurrentRequest.Body, ui)
 				}
 
-				// Show last response if available
+				// Show the newest response if available
 				if len((*ui.CurrentRequest).ResponseHistory) > 0 {
-					lastResponse := (*ui.CurrentRequest).ResponseHistory[len((*ui.CurrentRequest).ResponseHistory)-1]
-					// Convert workspace.HTTPResponse to cmd.HTTPResponse for formatting
-					cmdResp := &HTTPResponse{
-						StatusCode: lastResponse.StatusCode,
-						Status:     lastResponse.Status,
-						Headers:    lastResponse.Headers,
-						Cookies:    convertCookies(lastResponse.Cookies),
-						Body:       lastResponse.Body,
-						BodyBytes:  []byte(lastResponse.Body),
-						Duration:   lastResponse.Duration,
-						Timestamp:  lastResponse.Timestamp,
-						BodySize:   len(lastResponse.Body),
-					}
-
-					// For historical responses, show when that specific request was made
-					ui.LastResponse = cmdResp
-					updateResponseTabs(cmdResp, &lastResponse.Timestamp, ui.Response, ui.ResponseTabHeader, &ui.ResponseInfoBar, &ui.ResponseTimeText, &ui.LastResponseTime, ui.ResponsePreviewPanel, ui.ResponseHeadersPanel, ui.ResponseCookiesPanel, ui.ResponseTimelinePanel, ui.Colors, ui.CopyResponse, ui.SaveResponse)
+					ui.displayHistoryResponse(len((*ui.CurrentRequest).ResponseHistory) - 1)
 				} else {
 					// Clear response if no history
-					ui.LastResponse = nil
-					updateResponseTabs(nil, nil, ui.Response, ui.ResponseTabHeader, &ui.ResponseInfoBar, &ui.ResponseTimeText, &ui.LastResponseTime, ui.ResponsePreviewPanel, ui.ResponseHeadersPanel, ui.ResponseCookiesPanel, ui.ResponseTimelinePanel, ui.Colors, ui.CopyResponse, ui.SaveResponse)
+					ui.clearResponseHistoryRendering()
 				}
 			}
 		} else if nodeIsCollection(node) {
@@ -1035,7 +1018,7 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 			ui.CurrentRequestID = ""
 			ui.CurrentSelectedNode = nil
 			ui.LastResponse = nil
-			updateResponseTabs(nil, nil, ui.Response, ui.ResponseTabHeader, &ui.ResponseInfoBar, &ui.ResponseTimeText, &ui.LastResponseTime, ui.ResponsePreviewPanel, ui.ResponseHeadersPanel, ui.ResponseCookiesPanel, ui.ResponseTimelinePanel, ui.Colors, ui.CopyResponse, ui.SaveResponse)
+			updateResponseTabs(nil, nil, nil, ui.Response, ui.ResponseTabHeader, &ui.ResponseInfoBar, &ui.ResponseTimeText, &ui.ResponseHistoryDropdown, &ui.LastResponseTime, ui.ResponsePreviewPanel, ui.ResponseHeadersPanel, ui.ResponseCookiesPanel, ui.ResponseTimelinePanel, ui.Colors, ui.CopyResponse, ui.SaveResponse)
 
 			// Track the last selected request node
 			if nodeIsRequest(node) {
@@ -1524,7 +1507,7 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 							pluginWarnings = append(pluginWarnings, hookErr.Error())
 						}
 					}
-					updateResponseTabs(nil, nil, ui.Response, ui.ResponseTabHeader, &ui.ResponseInfoBar, &ui.ResponseTimeText, &ui.LastResponseTime, ui.ResponsePreviewPanel, ui.ResponseHeadersPanel, ui.ResponseCookiesPanel, ui.ResponseTimelinePanel, ui.Colors, ui.CopyResponse, ui.SaveResponse)
+					updateResponseTabs(nil, nil, nil, ui.Response, ui.ResponseTabHeader, &ui.ResponseInfoBar, &ui.ResponseTimeText, &ui.ResponseHistoryDropdown, &ui.LastResponseTime, ui.ResponsePreviewPanel, ui.ResponseHeadersPanel, ui.ResponseCookiesPanel, ui.ResponseTimelinePanel, ui.Colors, ui.CopyResponse, ui.SaveResponse)
 					errText := fmt.Sprintf("[red]Error: %v[-]", err)
 					if len(pluginWarnings) > 0 {
 						errText = "[yellow]⚠ Plugin warnings:\n" + strings.Join(pluginWarnings, "\n") + "[-]\n\n" + errText
@@ -1684,7 +1667,8 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 				// Update the response tabs with the new response
 				now := time.Now()
 				ui.LastResponse = resp
-				updateResponseTabs(resp, &now, ui.Response, ui.ResponseTabHeader, &ui.ResponseInfoBar, &ui.ResponseTimeText, &ui.LastResponseTime, ui.ResponsePreviewPanel, ui.ResponseHeadersPanel, ui.ResponseCookiesPanel, ui.ResponseTimelinePanel, ui.Colors, ui.CopyResponse, ui.SaveResponse)
+				ui.CurrentHistoryIndex = len((*ui.CurrentRequest).ResponseHistory) - 1
+				updateResponseTabs(resp, &now, ui.historyState(), ui.Response, ui.ResponseTabHeader, &ui.ResponseInfoBar, &ui.ResponseTimeText, &ui.ResponseHistoryDropdown, &ui.LastResponseTime, ui.ResponsePreviewPanel, ui.ResponseHeadersPanel, ui.ResponseCookiesPanel, ui.ResponseTimelinePanel, ui.Colors, ui.CopyResponse, ui.SaveResponse)
 				RefreshCookiesTab(ui.WorkspaceData.CookieJar.Cookies, ui.Colors, ui.App, ui.Pages)
 				if ui.RefreshCookiesSummary != nil {
 					ui.RefreshCookiesSummary()
@@ -2517,7 +2501,7 @@ func setFocusForCoordinates(ui *UIOrchestrator) {
 
 	case 2: // Cookies panel
 		// Only the config button is focusable in the main UI; the cookie jar
-		// editor opens in a fullscreen modal via the config button.
+		// editor opens in a modal via the config button.
 		ui.App.SetFocus(ui.CookiesConfigButton)
 
 	case 3: // Collections panel

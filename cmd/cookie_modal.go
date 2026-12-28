@@ -5,7 +5,7 @@ import (
 	"github.com/rivo/tview"
 )
 
-// showCookiesModal opens a fullscreen modal hosting the cookie jar editor. It
+// showCookiesModal opens a modal hosting the cookie jar editor. It
 // mirrors the environment/workspace config modals: the cookie list is shown
 // behind the cookies panel's config button, and edits are persisted on close.
 func showCookiesModal(ui *UIOrchestrator) {
@@ -48,9 +48,9 @@ func showCookiesModal(ui *UIOrchestrator) {
 		_, _, _, listHeight := cookiesList.GetRect()
 		if listHeight <= 0 {
 			// The list has not been laid out yet (e.g. during initial build).
-			// The fullscreen modal is 40 rows tall; after the border, buttons,
-			// spacer and header, roughly 33 rows remain for the cookie list.
-			listHeight = 33
+			// The modal is 20 rows tall; after the border, buttons, spacer and
+			// header, roughly 15 rows remain for the cookie list.
+			listHeight = 15
 		}
 		visibleRows := listHeight / 2
 		if visibleRows < 1 {

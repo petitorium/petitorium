@@ -124,6 +124,7 @@ type UIOrchestrator struct {
 	ResponseTabHeader          *tview.Flex
 	ResponseInfoBar            *tview.Flex
 	ResponseTimeText           *tview.TextView
+	ResponseHistoryDropdown    *tview.DropDown
 	ResponsePreviewPanel       *tview.TextView
 	ResponseHeadersPanel       tview.Primitive
 	ResponseCookiesPanel       *tview.Table
@@ -140,6 +141,13 @@ type UIOrchestrator struct {
 	KeyManager                 *KeyBindingManager
 	LastResponse               *HTTPResponse
 	LastResponseTime           *time.Time
+	// CurrentHistoryIndex is the index into CurrentRequest.ResponseHistory of
+	// the response currently rendered in the response panel (defaults to the
+	// newest entry). It drives the response-history dropdown selection.
+	CurrentHistoryIndex int
+	// lastHistoryLabelRefresh throttles the realtime relabeling of the history
+	// dropdown to once per second.
+	lastHistoryLabelRefresh time.Time
 
 	// State variables
 	CurrentSelectedNode *tview.TreeNode
@@ -262,6 +270,88 @@ func (ui *UIOrchestrator) refreshCurrentRequest() {
 		return
 	}
 	ui.CurrentRequest = ui.DataManager.GetRequestByID(ui.CurrentRequestID)
+}
+
+// historyState builds the response-history dropdown state for the currently
+// selected request. It returns nil when there are fewer than two stored
+// responses (nothing to switch between).
+func (ui *UIOrchestrator) historyState() *responseHistoryState {
+	if ui.CurrentRequest == nil {
+		return nil
+	}
+	history := ui.CurrentRequest.ResponseHistory
+	if len(history) < 2 {
+		return nil
+	}
+	return buildResponseHistoryState(history, ui.CurrentHistoryIndex, func(historyIndex int) {
+		ui.displayHistoryResponse(historyIndex)
+	})
+}
+
+// displayHistoryResponse renders the stored response at the given index into
+// ResponseHistory, updating CurrentHistoryIndex accordingly.
+func (ui *UIOrchestrator) displayHistoryResponse(historyIndex int) {
+	if ui.CurrentRequest == nil || historyIndex < 0 || historyIndex >= len(ui.CurrentRequest.ResponseHistory) {
+		return
+	}
+	// No-op when the requested response is already the one being displayed. This
+	// also guards against redundant selected-callback firings during re-render.
+	if historyIndex == ui.CurrentHistoryIndex {
+		return
+	}
+	ui.CurrentHistoryIndex = historyIndex
+	wr := ui.CurrentRequest.ResponseHistory[historyIndex]
+	cmdResp := workspaceResponseToCmd(wr)
+	ui.LastResponse = cmdResp
+	ui.LastResponseTime = &wr.Timestamp
+	updateResponseTabs(cmdResp, &wr.Timestamp, ui.historyState(), ui.Response, ui.ResponseTabHeader, &ui.ResponseInfoBar, &ui.ResponseTimeText, &ui.ResponseHistoryDropdown, &ui.LastResponseTime, ui.ResponsePreviewPanel, ui.ResponseHeadersPanel, ui.ResponseCookiesPanel, ui.ResponseTimelinePanel, ui.Colors, ui.CopyResponse, ui.SaveResponse)
+}
+
+// refreshHistoryDropdownLabels rebuilds the dropdown's option labels so the
+// "…ago" captions stay current in realtime, preserving the selected option.
+// It is a no-op when no dropdown (or fewer than two responses) is present, and
+// when the list is currently open (to avoid disturbing the user's selection).
+func (ui *UIOrchestrator) refreshHistoryDropdownLabels() {
+	if ui.ResponseHistoryDropdown == nil || ui.CurrentRequest == nil {
+		return
+	}
+	history := ui.CurrentRequest.ResponseHistory
+	if len(history) < 2 {
+		return
+	}
+	// Throttle relabeling to once per second so the counter matches the "…ago"
+	// granularity without churning the dropdown every tick.
+	if time.Since(ui.lastHistoryLabelRefresh) < time.Second {
+		return
+	}
+	ui.lastHistoryLabelRefresh = time.Now()
+	// Preserve the currently selected label position while relabeling.
+	current, _ := ui.ResponseHistoryDropdown.GetCurrentOption()
+	state := buildResponseHistoryState(history, ui.CurrentHistoryIndex, func(historyIndex int) {
+		ui.displayHistoryResponse(historyIndex)
+	})
+	if state == nil {
+		return
+	}
+	if current < 0 || current >= len(state.labels) {
+		current = len(state.labels) - 1
+	}
+	ui.ResponseHistoryDropdown.SetOptions(state.labels, nil)
+	ui.ResponseHistoryDropdown.SetSelectedFunc(func(_ string, index int) {
+		if index >= 0 && index < len(state.indexes) {
+			state.onSelect(state.indexes[index])
+		}
+	})
+	ui.ResponseHistoryDropdown.SetCurrentOption(current)
+}
+
+// clearResponseHistoryRendering resets the response panel to the empty state,
+// dismissing any history dropdown.
+func (ui *UIOrchestrator) clearResponseHistoryRendering() {
+	ui.CurrentHistoryIndex = 0
+	ui.LastResponse = nil
+	ui.LastResponseTime = nil
+	updateResponseTabs(nil, nil, nil, ui.Response, ui.ResponseTabHeader, &ui.ResponseInfoBar, &ui.ResponseTimeText, &ui.ResponseHistoryDropdown, &ui.LastResponseTime, ui.ResponsePreviewPanel, ui.ResponseHeadersPanel, ui.ResponseCookiesPanel, ui.ResponseTimelinePanel, ui.Colors, ui.CopyResponse, ui.SaveResponse)
 }
 
 // syncCurrentBodyFromUI copies the body currently shown in the editor (edit
@@ -1471,6 +1561,7 @@ func SetupUI(workspaceData *workspace.Workspace, dataManager *DataManager, envir
 							uiOrchestrator.ResponseTimeText.SetText(" -")
 						}
 					}
+					uiOrchestrator.refreshHistoryDropdownLabels()
 				})
 			}
 		}

@@ -304,10 +304,12 @@ func refreshThemeSensitiveUI(ui *UIOrchestrator) {
 		updateResponseTabs(
 			ui.LastResponse,
 			ui.LastResponseTime,
+			ui.historyState(),
 			ui.Response,
 			ui.ResponseTabHeader,
 			&ui.ResponseInfoBar,
 			&ui.ResponseTimeText,
+			&ui.ResponseHistoryDropdown,
 			&ui.LastResponseTime,
 			ui.ResponsePreviewPanel,
 			ui.ResponseHeadersPanel,

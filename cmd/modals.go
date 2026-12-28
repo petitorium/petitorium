@@ -34,8 +34,10 @@ var (
 	modalSizeSearch = modalSize{Width: 100, Height: 20}
 	// modalSizeLarge: complex editors (tag editor, command runner, file pickers).
 	modalSizeLarge = modalSize{Width: 80, Height: 25}
-	// modalSizeFullscreen: split-panel modals (environments, workspaces, marketplace).
-	modalSizeFullscreen = modalSize{Width: 120, Height: 40}
+	// modalSizeFullscreen: wide split-panel modals (environments, workspaces,
+	// cookies, marketplace). Kept short so the footer hints remain visible,
+	// matching the command palette height.
+	modalSizeFullscreen = modalSize{Width: 120, Height: 20}
 )
 
 // createSizedModal creates a centered modal dialog with a standard size.

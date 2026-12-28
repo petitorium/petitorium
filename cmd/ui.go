@@ -734,6 +734,7 @@ func createTabHeader(tabs []string, colors *ColorManager, onTabClick func(int)) 
 		tab.SetTextColor(colors.Foreground)
 		tab.SetTextAlign(tview.AlignCenter)
 		tab.SetBorder(false)
+		tab.SetWrap(false)
 
 		// Set initial text based on whether it's active
 		if i == activeTab {
@@ -761,6 +762,7 @@ func createTabHeader(tabs []string, colors *ColorManager, onTabClick func(int)) 
 			separator.SetBackgroundColor(colors.Background)
 			separator.SetTextColor(colors.Foreground)
 			separator.SetText("|")
+			separator.SetWrap(false)
 			tabHeader.AddItem(separator, 1, 0, false)
 		}
 	}
@@ -2532,7 +2534,7 @@ func setEnvVarsInUI(colors *ColorManager, variables map[string]string, saveCallb
 }
 
 // createResponseInfoBar creates the response information bar
-func createResponseInfoBar(colors *ColorManager, resp *HTTPResponse, lastTime *time.Time, copyCallback func(), saveCallback func()) (*tview.Flex, *tview.TextView, int) {
+func createResponseInfoBar(colors *ColorManager, resp *HTTPResponse, lastTime *time.Time, copyCallback func(), saveCallback func(), history *responseHistoryState) (*tview.Flex, *tview.TextView, int, *tview.DropDown) {
 	infoBar := tview.NewFlex().SetDirection(tview.FlexColumn)
 	infoBar.SetBackgroundColor(colors.Background)
 
@@ -2542,6 +2544,36 @@ func createResponseInfoBar(colors *ColorManager, resp *HTTPResponse, lastTime *t
 	copyButtonSize := 3
 	saveButtonSize := 3
 
+	// History dropdown is rendered only when there are multiple stored responses.
+	// When present it replaces the plain time text in the time slot, keeping the
+	// original realtime "…ago" counter but adding the dropdown affordance.
+	historyDropdownWidth := 0
+	var historyDropdown *tview.DropDown
+	if history != nil && len(history.labels) > 1 {
+		historyDropdownWidth = historyDropdownContentWidth(history.labels)
+		historyDropdown = createDropDownWithOpenOnFocus("", history.labels, colors, false)
+		historyDropdown.SetBorder(false)
+		// Theme the closed field like the original time counter.
+		historyDropdown.SetFieldBackgroundColor(colors.Border)
+		historyDropdown.SetFieldTextColor(colors.Foreground)
+		// Chevron after the selected option when closed, as a dropdown affordance.
+		historyDropdown.SetTextOptions("", "", "", " ▾", "")
+		// Select the currently rendered response (fall back to newest). The
+		// current option must be set BEFORE the selected callback is attached:
+		// SetCurrentOption fires the selected func, which would otherwise loop
+		// back into a re-render.
+		current := history.selected
+		if current < 0 || current >= len(history.labels) {
+			current = len(history.labels) - 1
+		}
+		historyDropdown.SetCurrentOption(current)
+		historyDropdown.SetSelectedFunc(func(_ string, index int) {
+			if index >= 0 && index < len(history.indexes) && history.onSelect != nil {
+				history.onSelect(history.indexes[index])
+			}
+		})
+	}
+
 	if resp == nil {
 		// No response yet
 		noResponseText := tview.NewTextView()
@@ -2549,7 +2581,7 @@ func createResponseInfoBar(colors *ColorManager, resp *HTTPResponse, lastTime *t
 		noResponseText.SetTextColor(colors.Foreground)
 		noResponseText.SetText("No response")
 		infoBar.AddItem(noResponseText, 0, 1, false)
-		return infoBar, nil, 14 // "No response" is 11 chars, plus copy button width 3, plus some padding
+		return infoBar, nil, 14 + historyDropdownWidth, historyDropdown // "No response" is 11 chars, plus copy button width 3, plus some padding
 	} else {
 		if copyCallback != nil {
 			copyIcon := config.C.UI.CopyResponseIcon
@@ -2628,37 +2660,66 @@ func createResponseInfoBar(colors *ColorManager, resp *HTTPResponse, lastTime *t
 	durationText.SetText(durationStr)
 	durationText.SetTextAlign(tview.AlignCenter)
 	durationWidth := utf8.RuneCountInString(durationStr)
-	if durationWidth < minDurationWidth {
-		durationWidth = minDurationWidth
-	}
+	durationWidth = max(durationWidth, minDurationWidth)
 	infoBar.AddItem(durationText, durationWidth, 0, false)
 
-	// Time
-	minWidth := 16
-	timeText = tview.NewTextView()
-	timeText.SetBackgroundColor(colors.Border)
-	timeText.SetTextColor(colors.Foreground)
-	timeStr := " -"
-	if lastTime != nil {
-		timeStr = fmt.Sprintf(" %s", humanize.Time(*lastTime))
-	}
-	timeText.SetText(timeStr)
-	timeText.SetTextAlign(tview.AlignLeft)
-	timeWidth := utf8.RuneCountInString(timeStr)
-	if timeWidth < minWidth {
-		timeWidth = minWidth
-	}
-	infoBar.AddItem(timeText, timeWidth, 0, false)
+	// Spacer between the duration and the time/dropdown so the two components
+	// don't visually run together.
+	timeSpacerWidth := 1
+	infoBar.AddItem(tview.NewBox().SetBackgroundColor(colors.Border), timeSpacerWidth, 0, false)
 
-	totalWidth := statusTextSize + sizeWidth + durationWidth + timeWidth
+	// Time: either the realtime "…ago" counter (no history) or the history
+	// dropdown, which embeds the same counter with a dropdown affordance.
+	minWidth := 16
+	timeWidth := 0
+	if historyDropdown != nil {
+		// The dropdown takes the time slot; the width already accounts for the
+		// chevron and the longest "…ago" label.
+		timeWidth = historyDropdownWidth
+		if timeWidth < minWidth {
+			timeWidth = minWidth
+		}
+		infoBar.AddItem(historyDropdown, timeWidth, 0, false)
+	} else {
+		timeText = tview.NewTextView()
+		timeText.SetBackgroundColor(colors.Border)
+		timeText.SetTextColor(colors.Foreground)
+		timeStr := " -"
+		if lastTime != nil {
+			timeStr = fmt.Sprintf(" %s", humanize.Time(*lastTime))
+		}
+		timeText.SetText(timeStr)
+		timeText.SetTextAlign(tview.AlignLeft)
+		timeWidth = utf8.RuneCountInString(timeStr)
+		if timeWidth < minWidth {
+			timeWidth = minWidth
+		}
+		infoBar.AddItem(timeText, timeWidth, 0, false)
+	}
+
+	totalWidth := statusTextSize + sizeWidth + durationWidth + timeSpacerWidth + timeWidth
 	if resp != nil && copyCallback != nil {
-		totalWidth = copyButtonSize + statusTextSize + sizeWidth + durationWidth + timeWidth
+		totalWidth = copyButtonSize + statusTextSize + sizeWidth + durationWidth + timeSpacerWidth + timeWidth
 	}
 	if resp != nil && saveCallback != nil {
 		totalWidth = totalWidth + saveButtonSize
 	}
 
-	return infoBar, timeText, totalWidth
+	return infoBar, timeText, totalWidth, historyDropdown
+}
+
+// historyDropdownContentWidth returns a fixed width for the history dropdown
+// based on the longest label plus the chevron suffix (" ▾") drawn after the
+// selected option when the list is closed.
+func historyDropdownContentWidth(labels []string) int {
+	maxLen := 0
+	for _, l := range labels {
+		if n := utf8.RuneCountInString(l); n > maxLen {
+			maxLen = n
+		}
+	}
+	// Chevron suffix is a leading space plus the glyph.
+	return maxLen + utf8.RuneCountInString(" ▾")
 }
 
 // createRequestDataTabs creates the request data tabs interface
@@ -2765,7 +2826,7 @@ func createResponseTabs(colors *ColorManager, resp *HTTPResponse, lastTime *time
 	})
 
 	// Create info bar
-	responseInfoBar, responseTimeText, infoBarWidth := createResponseInfoBar(colors, resp, lastTime, copyCallback, nil)
+	responseInfoBar, responseTimeText, infoBarWidth, _ := createResponseInfoBar(colors, resp, lastTime, copyCallback, nil, nil)
 
 	// Create top row with tab header and info bar
 	topRow := tview.NewFlex().SetDirection(tview.FlexColumn)
@@ -2821,7 +2882,7 @@ func createResponseTabs(colors *ColorManager, resp *HTTPResponse, lastTime *time
 	response.AddItem(responsePages, 0, 1, true)
 
 	// Initialize response tabs with initial data
-	updateResponseTabs(resp, lastTime, response, responseTabHeader, &responseInfoBar, &responseTimeText, &lastTime, responsePreviewPanel, responseHeadersPanel, responseCookiesPanel, responseTimelinePanel, colors, nil, nil)
+	updateResponseTabs(resp, lastTime, nil, response, responseTabHeader, &responseInfoBar, &responseTimeText, nil, &lastTime, responsePreviewPanel, responseHeadersPanel, responseCookiesPanel, responseTimelinePanel, colors, nil, nil)
 
 	return response, responsePages, responseTabHeader, responseInfoBar, responseInfoBar, responsePreviewPanel, responseHeadersPanel, responseCookiesPanel, responseTimelinePanel, responseTimeText
 }
