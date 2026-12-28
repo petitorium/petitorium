@@ -225,6 +225,42 @@ func createCookiesPanel(colors *ColorManager) (*tview.Flex, *CustomButton, *tvie
 	return container, configButton, summary
 }
 
+// createGitPanel creates the standalone Git synchronization panel.
+func createGitPanel(colors *ColorManager) (*tview.Flex, *CustomButton, *tview.TextView) {
+	// Create config button with a background matching the panel so only the
+	// icon is visible.
+	configButton := createThemedButton(config.C.UI.ConfigButtonIcon, colors)
+	configButton.SetBackgroundColor(colors.Background)
+	configButton.SetBackgroundColorActivated(colors.Background)
+	configButton.SetLabelColorActivated(colors.BorderFocus)
+
+	// Summary text reports the sync state (unconfigured / clean / dirty / error).
+	summary := tview.NewTextView()
+	summary.SetDynamicColors(true)
+	summary.SetTextColor(colors.ActiveTab)
+	summary.SetBackgroundColor(colors.Background)
+	summary.SetTextAlign(tview.AlignLeft)
+	summary.SetBorder(false)
+	summary.SetBorderPadding(0, 0, 1, 1)
+
+	separator := tview.NewBox().
+		SetBackgroundColor(colors.Background)
+
+	container := tview.NewFlex().
+		SetDirection(tview.FlexColumn).
+		AddItem(summary, 0, 1, false).
+		AddItem(separator, 1, 0, false).
+		AddItem(configButton, 3, 0, true)
+
+	container.SetBorder(true)
+	container.SetTitle(" Git ")
+	container.SetBackgroundColor(colors.Background)
+	container.SetBorderColor(colors.Border)
+	container.SetTitleColor(colors.Title)
+
+	return container, configButton, summary
+}
+
 // syncBodyContent syncs body content between view and edit panels
 func syncBodyContent(content string, bodyEditMode bool, bodyEditPanel *tview.TextArea, bodyViewPanel *tview.TextView) {
 	if bodyEditMode {

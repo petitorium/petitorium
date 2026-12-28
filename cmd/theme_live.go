@@ -41,6 +41,7 @@ func recolorUI(ui *UIOrchestrator) {
 	recolorPrimitive(ui.WorkspacePanel, c)
 	recolorPrimitive(ui.EnvironmentPanel, c)
 	recolorPrimitive(ui.CookiesPanel, c)
+	recolorPrimitive(ui.GitPanel, c)
 	recolorPrimitive(ui.CollectionsTreeView, c)
 	recolorPrimitive(ui.MethodURLBar, c)
 	recolorPrimitive(ui.RequestDataTabs, c)
@@ -85,6 +86,7 @@ func recolorUI(ui *UIOrchestrator) {
 	recolorIconButton(ui.EnvConfigButton, c)
 	recolorIconButton(ui.WorkspaceConfigButton, c)
 	recolorIconButton(ui.CookiesConfigButton, c)
+	recolorIconButton(ui.GitConfigButton, c)
 	recolorPrimitive(ui.MultipartAddButton, c)
 	recolorPrimitive(ui.MultipartDeleteAllButton, c)
 	recolorPrimitive(ui.AddHeaderButton, c)
@@ -110,6 +112,7 @@ func recolorUI(ui *UIOrchestrator) {
 		ui.WorkspacePanel,
 		ui.EnvironmentPanel,
 		ui.CookiesPanel,
+		ui.GitPanel,
 		ui.CollectionsTreeView,
 		ui.MethodURLBar,
 		ui.RequestDataTabs,

@@ -1217,6 +1217,15 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 			ui.CookiesConfigButton.Flash()
 		})
 	}
+	if ui.GitConfigButton != nil {
+		ui.GitConfigButton.SetFocusFunc(func() {
+			ui.NavCurrentContainer = 7
+			ui.NavCurrentChild = 0
+			syncMainCycleWithExperimental(ui)
+			ui.UpdateFooter()
+			ui.GitConfigButton.Flash()
+		})
+	}
 	if ui.ResponseHeadersPanel != nil {
 		// ResponseHeadersPanel is tview.Primitive, which has SetFocusFunc
 		// But we need to use a type assertion to a concrete type if we want to call SetFocusFunc?
@@ -1283,6 +1292,13 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 	if ui.CookiesConfigButton != nil {
 		ui.CookiesConfigButton.SetSelectedFunc(func() {
 			showCookiesModal(ui)
+		})
+	}
+
+	// Set up git config button click handler
+	if ui.GitConfigButton != nil {
+		ui.GitConfigButton.SetSelectedFunc(func() {
+			showGitModal(ui)
 		})
 	}
 
@@ -2226,6 +2242,8 @@ func getMaxChildForContainer(container int) int {
 		return 2 // BodyTab (0), QueryTab (1), HeadersTab (2)
 	case 6: // Response
 		return 3 // PreviewTab (0), HeadersTab (1), CookiesTab (2), TimelineTab (3)
+	case 7: // Git
+		return 0 // Single config button
 	default:
 		return 0
 	}
@@ -2248,6 +2266,8 @@ func getContainerName(container int) string {
 		return "Request"
 	case 6:
 		return "Response"
+	case 7:
+		return "Git"
 	default:
 		return "Unknown"
 	}
@@ -2451,6 +2471,8 @@ func syncMainCycleWithExperimental(ui *UIOrchestrator) {
 		ui.MainCycle.current = ui.PanelIndices.Request
 	case 6:
 		ui.MainCycle.current = ui.PanelIndices.Response
+	case 7:
+		ui.MainCycle.current = ui.PanelIndices.Git
 	}
 
 	// Also update CurrentFocus for compatibility with old code
@@ -2466,7 +2488,7 @@ func setFocusForCoordinates(ui *UIOrchestrator) {
 	syncExperimentalChildWithCurrentTab(ui)
 
 	// Bounds checking
-	if ui.NavCurrentContainer < 0 || ui.NavCurrentContainer > 6 {
+	if ui.NavCurrentContainer < 0 || ui.NavCurrentContainer > 7 {
 		ui.NavCurrentContainer = 0
 	}
 	maxChild := getMaxChildForContainer(ui.NavCurrentContainer)
@@ -2946,6 +2968,11 @@ func setFocusForCoordinates(ui *UIOrchestrator) {
 				ui.App.SetFocus(ui.ResponsePreviewPanel)
 			}
 		}
+
+	case 7: // Git panel
+		// Only the config button is focusable in the main UI; the git config
+		// editor opens in a modal via the config button.
+		ui.App.SetFocus(ui.GitConfigButton)
 
 	default:
 		// Should never happen due to bounds checking above, but just in case

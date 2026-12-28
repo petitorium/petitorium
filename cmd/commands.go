@@ -43,6 +43,7 @@ func getCommands() []Command {
 		{ID: "view.jumpToWorkspace", Label: "Jump to Workspace", Category: "View", Description: "Focus the workspace panel", Handler: jumpToWorkspaceCommand},
 		{ID: "view.jumpToEnvironment", Label: "Jump to Environment", Category: "View", Description: "Focus the environment panel", Handler: jumpToEnvironmentCommand},
 		{ID: "view.jumpToCookies", Label: "Jump to Cookies", Category: "View", Description: "Focus the cookies panel", Handler: jumpToCookiesCommand},
+		{ID: "view.jumpToGit", Label: "Jump to Git", Category: "View", Description: "Focus the Git sync panel", Handler: jumpToGitCommand},
 		{ID: "view.jumpToCollections", Label: "Jump to Collections", Category: "View", Description: "Focus the collections tree", Handler: jumpToCollectionsCommand},
 		{ID: "view.jumpToURLBar", Label: "Jump to URL Bar", Category: "View", Description: "Focus the URL bar", Handler: jumpToURLBarCommand},
 		{ID: "view.jumpToRequest", Label: "Jump to Request", Category: "View", Description: "Focus the request panel", Handler: jumpToRequestCommand},
@@ -281,6 +282,12 @@ func jumpToEnvironmentCommand(ui *UIOrchestrator) {
 // It focuses the cookies panel.
 func jumpToCookiesCommand(ui *UIOrchestrator) {
 	jumpToContainer(ui, 2)
+}
+
+// jumpToGitCommand is the command palette handler for "Jump to Git".
+// It focuses the Git sync panel.
+func jumpToGitCommand(ui *UIOrchestrator) {
+	jumpToContainer(ui, 7)
 }
 
 // jumpToCollectionsCommand is the command palette handler for "Jump to

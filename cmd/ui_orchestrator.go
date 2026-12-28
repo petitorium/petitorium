@@ -24,6 +24,7 @@ type PanelIndices struct {
 	URLBar      int
 	Request     int
 	Response    int
+	Git         int
 }
 
 type Workspace struct {
@@ -41,6 +42,10 @@ type Collections struct {
 }
 
 type Cookies struct {
+	ConfigButton int
+}
+
+type Git struct {
 	ConfigButton int
 }
 
@@ -76,6 +81,7 @@ type NavIndices struct {
 	Workspace   Workspace
 	Environment Environment
 	Cookies     Cookies
+	Git         Git
 	Collections Collections
 	URLBar      URLBar
 	Request     Request
@@ -106,6 +112,9 @@ type UIOrchestrator struct {
 	CookiesPanel               *tview.Flex
 	CookiesConfigButton        *CustomButton
 	CookiesSummary             *tview.TextView
+	GitPanel                   *tview.Flex
+	GitConfigButton            *CustomButton
+	GitSummary                 *tview.TextView
 	MultipartFieldsTab         *tview.Flex
 	MultipartAddButton         *CustomButton
 	MultipartDeleteAllButton   *CustomButton
@@ -640,6 +649,7 @@ func SetupUI(workspaceData *workspace.Workspace, dataManager *DataManager, envir
 		URLBar:      4,
 		Request:     5,
 		Response:    6,
+		Git:         7,
 	}
 
 	workspace := Workspace{
@@ -657,6 +667,10 @@ func SetupUI(workspaceData *workspace.Workspace, dataManager *DataManager, envir
 	}
 
 	cookies := Cookies{
+		ConfigButton: 0,
+	}
+
+	git := Git{
 		ConfigButton: 0,
 	}
 
@@ -692,6 +706,7 @@ func SetupUI(workspaceData *workspace.Workspace, dataManager *DataManager, envir
 		Workspace:   workspace,
 		Environment: environment,
 		Cookies:     cookies,
+		Git:         git,
 		Collections: collections,
 		URLBar:      urlBar,
 		Request:     request,
@@ -730,11 +745,15 @@ func SetupUI(workspaceData *workspace.Workspace, dataManager *DataManager, envir
 	// Create the standalone cookies panel between environment and collections.
 	cookiesPanel, cookiesConfigButton, cookiesSummary := createCookiesPanel(colors)
 
+	// Create the standalone git sync panel.
+	gitPanel, gitConfigButton, gitSummary := createGitPanel(colors)
+
 	// Create left side layout
 	leftSide := tview.NewFlex().SetDirection(tview.FlexRow)
 	leftSide.AddItem(workspacePanel, 3, 1, false)
 	leftSide.AddItem(environmentPanel, 3, 1, false)
 	leftSide.AddItem(cookiesPanel, 3, 1, false)
+	leftSide.AddItem(gitPanel, 3, 1, false)
 	leftSide.AddItem(collectionsTreeView, 0, 1, false)
 
 	headersCycle = &HeadersCycle{
@@ -836,7 +855,7 @@ func SetupUI(workspaceData *workspace.Workspace, dataManager *DataManager, envir
 	// Track if content type dropdown is added (now in uiOrchestrator.dropdownAdded)
 
 	// Create main panels
-	mainPanels := []tview.Primitive{workspacePanel, environmentPanel, cookiesPanel, collectionsTreeView, methodURLBar, requestDataTabs, responsePanel}
+	mainPanels := []tview.Primitive{workspacePanel, environmentPanel, cookiesPanel, collectionsTreeView, methodURLBar, requestDataTabs, responsePanel, gitPanel}
 
 	mainCycle = &MainCycle{
 		panels:  mainPanels,
@@ -884,6 +903,9 @@ func SetupUI(workspaceData *workspace.Workspace, dataManager *DataManager, envir
 		CookiesPanel:                   cookiesPanel,
 		CookiesConfigButton:            cookiesConfigButton,
 		CookiesSummary:                 cookiesSummary,
+		GitPanel:                       gitPanel,
+		GitConfigButton:                gitConfigButton,
+		GitSummary:                     gitSummary,
 		MultipartFieldsTab:             multipartFieldsTab,
 		Response:                       responsePanel,
 		Footer:                         footer,
@@ -1049,6 +1071,8 @@ func SetupUI(workspaceData *workspace.Workspace, dataManager *DataManager, envir
 			uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Request
 		case 6:
 			uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Response
+		case 7:
+			uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Git
 		}
 		// Also update CurrentFocus for compatibility with old code
 		uiOrchestrator.CurrentFocus = uiOrchestrator.MainCycle.current
@@ -1159,6 +1183,12 @@ func SetupUI(workspaceData *workspace.Workspace, dataManager *DataManager, envir
 				{"Tab", "Next Panel"},
 				{"q", "Quit"},
 			})) // Cookies
+		case uiOrchestrator.PanelIndices.Git:
+			uiOrchestrator.FooterLeft.SetText(expPrefix + formatFooterHints(colors, []footerHint{
+				{"Enter", "Git Config"},
+				{"Tab", "Next Panel"},
+				{"q", "Quit"},
+			})) // Git
 		case uiOrchestrator.PanelIndices.Collections:
 			uiOrchestrator.FooterLeft.SetText(expPrefix + formatFooterHints(colors, []footerHint{
 				{"Enter", "Select Request"},
@@ -1494,6 +1524,7 @@ func SetupUI(workspaceData *workspace.Workspace, dataManager *DataManager, envir
 	})
 
 	uiOrchestrator.RefreshCookiesSummary()
+	refreshGitSummary(uiOrchestrator)
 
 	// Set initial footer content
 	uiOrchestrator.UpdateFooter()
@@ -1545,6 +1576,8 @@ func SetupUI(workspaceData *workspace.Workspace, dataManager *DataManager, envir
 								uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Request
 							case 6:
 								uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Response
+							case 7:
+								uiOrchestrator.MainCycle.current = uiOrchestrator.PanelIndices.Git
 							}
 							uiOrchestrator.CurrentFocus = uiOrchestrator.MainCycle.current
 						}
