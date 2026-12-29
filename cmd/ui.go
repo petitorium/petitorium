@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"os/exec"
 	"path/filepath"
@@ -37,21 +38,46 @@ type PanelOptions struct {
 
 // copyToClipboard copies text to the system clipboard
 func copyToClipboard(text string) error {
-	var cmd *exec.Cmd
+	var name string
+	var args []string
 
 	switch runtime.GOOS {
+	case "android":
+		// Termux exposes the clipboard via the termux-api `termux-clipboard-set`
+		// command rather than X11 tools like xclip.
+		name = "termux-clipboard-set"
 	case "linux":
-		cmd = exec.Command("xclip", "-selection", "clipboard")
+		// Termux can also report GOOS=linux depending on how it was built, so
+		// prefer termux-clipboard-set when it is present.
+		if _, err := exec.LookPath("termux-clipboard-set"); err == nil {
+			name = "termux-clipboard-set"
+		} else {
+			name = "xclip"
+			args = []string{"-selection", "clipboard"}
+		}
 	case "darwin":
-		cmd = exec.Command("pbcopy")
+		name = "pbcopy"
 	case "windows":
-		cmd = exec.Command("clip")
+		name = "clip"
 	default:
-		return fmt.Errorf("unsupported platform")
+		return fmt.Errorf("unsupported platform: %s", runtime.GOOS)
 	}
 
+	// Bound the wait so a missing/unresponsive clipboard helper (e.g.
+	// termux-clipboard-set without the Termux:API app installed) can not
+	// freeze the UI indefinitely.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Stdin = strings.NewReader(text)
-	return cmd.Run()
+	if err := cmd.Run(); err != nil {
+		if ctx.Err() == context.DeadlineExceeded {
+			return fmt.Errorf("clipboard command %q timed out (is the Termux:API app installed?)", name)
+		}
+		return err
+	}
+	return nil
 }
 
 // createPanel creates a new text view panel with consistent styling and 16m color support

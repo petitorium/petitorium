@@ -1790,7 +1790,11 @@ func SetupEventHandlers(ui *UIOrchestrator) {
 
 		curlCommand := generateCurlCommand(method, url, headersStr, body, contentType, queryParamsStr)
 
-		copyToClipboard(curlCommand)
+		if err := copyToClipboard(curlCommand); err != nil {
+			previousFocus := ui.App.GetFocus()
+			showErrorModalWithFocus(ui.App, ui.Pages, fmt.Sprintf("Failed to copy cURL to clipboard: %v", err), previousFocus, ui.Colors)
+			return
+		}
 
 		// Show a brief notification (could be improved with a proper toast notification)
 		ui.FooterRight.SetText(footerStatusText(ui.Colors, footerStatusCurlCopied))
