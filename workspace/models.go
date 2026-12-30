@@ -115,6 +115,26 @@ type Collection struct {
 	Expanded    bool         `yaml:"expanded,omitempty"`
 }
 
+// GitConfig holds the per-workspace Git synchronization settings. Each
+// workspace syncs its own directory as its own repository, so remote, branch
+// and auto-sync are independent per workspace. Credentials are intentionally
+// NOT stored here: they live in a gitignored file at the config root (see
+// Credentials).
+type GitConfig struct {
+	RemoteURL string `yaml:"remote_url,omitempty"`
+	Branch    string `yaml:"branch,omitempty"`
+	AutoSync  bool   `yaml:"auto_sync,omitempty"`
+}
+
+// Credentials holds HTTPS credentials for a workspace's Git remote. They are
+// persisted separately from the workspace data (in a gitignored credentials
+// file keyed by workspace name) so tokens are never committed to a workspace
+// repository.
+type Credentials struct {
+	Username string `yaml:"username,omitempty"`
+	Token    string `yaml:"token,omitempty"`
+}
+
 type Workspace struct {
 	Name                string        `yaml:"name"`
 	Description         string        `yaml:"description,omitempty"`
@@ -123,6 +143,7 @@ type Workspace struct {
 	Environments        []Environment `yaml:"environments,omitempty"`
 	SelectedEnvironment string        `yaml:"selected_environment,omitempty"`
 	SelectedRequest     []string      `yaml:"selected_request,omitempty"`
+	Git                 GitConfig     `yaml:"git,omitempty"`
 	CreatedAt           time.Time     `yaml:"created_at"`
 	UpdatedAt           time.Time     `yaml:"updated_at"`
 }

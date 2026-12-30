@@ -4,7 +4,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/petitorium/petitorium/config"
 	gitsync "github.com/petitorium/petitorium/internal/git"
 	"github.com/petitorium/petitorium/workspace"
 )
@@ -12,22 +11,18 @@ import (
 // installAutoSyncHook wires the workspace persistence layer to the debounced
 // auto-sync scheduler. It is called once the app is fully initialized.
 func installAutoSyncHook(ui *UIOrchestrator) {
-	workspace.SaveHook = func(workspaceName string) {
-		scheduleAutoSync(ui, gitSyncDirFor(workspaceName))
-	}
-	workspace.SaveManagerHook = func() {
-		// The workspace registry (workspaces.yaml) lives at the config root, so
-		// it is only part of a sync under the "global" scope.
-		if config.C.Git.SyncScope == "global" {
-			scheduleAutoSync(ui, config.AppDir)
+	workspace.SaveHook = func(ws *workspace.Workspace) {
+		if ws == nil {
+			return
 		}
+		scheduleAutoSync(ui, ws.Git, ws.Name)
 	}
 }
 
 // Auto-sync is a debounced background commit+push that runs after saves when
-// config.C.Git.AutoSync is enabled. It is driven by the workspace save hooks,
-// which the UI installs once the app is fully initialized (so startup
-// migrations never trigger a sync).
+// the saved workspace has Git auto-sync enabled. It is driven by
+// workspace.SaveHook, which the UI installs once the app is fully initialized
+// (so startup migrations never trigger a sync).
 var (
 	autoSyncMu    sync.Mutex
 	autoSyncTimer *time.Timer
@@ -36,10 +31,10 @@ var (
 
 const autoSyncDebounce = 1500 * time.Millisecond
 
-// scheduleAutoSync debounces a sync request for dir. Rapid successive saves
-// collapse into a single sync after a short quiet period.
-func scheduleAutoSync(ui *UIOrchestrator, dir string) {
-	if !config.C.Git.AutoSync || dir == "" {
+// scheduleAutoSync debounces a sync request for the given workspace. Rapid
+// successive saves collapse into a single sync after a short quiet period.
+func scheduleAutoSync(ui *UIOrchestrator, gitCfg workspace.GitConfig, workspaceName string) {
+	if !gitCfg.AutoSync || workspaceName == "" {
 		return
 	}
 
@@ -50,13 +45,13 @@ func scheduleAutoSync(ui *UIOrchestrator, dir string) {
 		autoSyncTimer.Stop()
 	}
 	autoSyncTimer = time.AfterFunc(autoSyncDebounce, func() {
-		runAutoSync(ui, dir)
+		runAutoSync(ui, gitCfg, workspaceName)
 	})
 }
 
 // runAutoSync performs the actual sync. It is safe to call from a timer
 // goroutine; UI updates are queued back onto the draw loop.
-func runAutoSync(ui *UIOrchestrator, dir string) {
+func runAutoSync(ui *UIOrchestrator, gitCfg workspace.GitConfig, workspaceName string) {
 	autoSyncMu.Lock()
 	if autoSyncing {
 		autoSyncMu.Unlock()
@@ -71,14 +66,15 @@ func runAutoSync(ui *UIOrchestrator, dir string) {
 		autoSyncMu.Unlock()
 	}()
 
-	cfg := gitsync.Config{
-		RemoteURL: config.C.Git.RemoteURL,
-		Username:  config.C.Git.Username,
-		Token:     config.C.Git.Token,
-		Branch:    config.C.Git.Branch,
+	dir := gitSyncDirFor(workspaceName)
+
+	creds, err := workspace.LoadCredentials(workspaceName)
+	if err != nil {
+		debugLog("git auto-sync: failed to load credentials for %s: %v", workspaceName, err)
+		creds = workspace.Credentials{}
 	}
 
-	if _, err := gitsync.Sync(dir, cfg); err != nil {
+	if _, err := gitsync.Sync(dir, gitSyncConfig(gitCfg, creds)); err != nil {
 		// Background auto-sync failures are not surfaced as modals (they would
 		// interrupt typing); they are logged and reflected in the summary.
 		debugLog("git auto-sync failed for %s: %v", dir, err)

@@ -157,6 +157,7 @@ var DefaultIgnorePatterns = []string{
 	"petitorium.log",
 	"expansion_state.yaml",
 	"*.backup",
+	"credentials.yaml",
 }
 
 // EnsureGitignore writes a .gitignore to dir if one does not already exist.

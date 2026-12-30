@@ -28,18 +28,6 @@ type AppConfig struct {
 	ShowPreparationTime bool                 `mapstructure:"showPreparationTime"` // Show total preparation time alongside HTTP duration in response panel
 	PrettyPrintXML      bool                 `mapstructure:"prettyPrintXML"`      // Pretty-print XML response bodies in the response panel
 	XMLFormatStyle      string               `mapstructure:"xmlFormatStyle"`      // XML pretty-print style: "inline", "split", or "split-empty"
-	Git                 GitConfig            `mapstructure:"git"`
-}
-
-// GitConfig holds the Git synchronization settings. It is persisted in
-// config.yaml under the "git" key and edited from the Git section of the TUI.
-type GitConfig struct {
-	RemoteURL string `mapstructure:"remoteUrl"` // Remote repository URL (HTTPS or SSH)
-	Branch    string `mapstructure:"branch"`    // Branch to push/pull (default "main")
-	Username  string `mapstructure:"username"`  // HTTPS username (optional)
-	Token     string `mapstructure:"token"`     // HTTPS token/password (optional; stored in plaintext, see warning)
-	AutoSync  bool   `mapstructure:"autoSync"`  // Auto commit+push on save
-	SyncScope string `mapstructure:"syncScope"` // "workspace" (default) or "global"
 }
 
 type ThemeConfig struct {
@@ -225,16 +213,6 @@ prettyPrintXML: true
 #   split-empty: only empty/self-closing and container elements get newlines
 xmlFormatStyle: "inline"
 
-# Git synchronization settings. The token is stored in plaintext here, so keep
-# it out of any repository you push to, or use an SSH remote instead.
-git:
-  remoteUrl: ""
-  branch: "main"
-  username: ""
-  token: ""
-  autoSync: false
-  syncScope: "workspace"    # "workspace" or "global"
-
 plugins:
   registry_url: "http://localhost:8080"
   enabled: []
@@ -308,13 +286,6 @@ func LoadConfig() error {
 	}
 	if C.XMLFormatStyle == "" {
 		C.XMLFormatStyle = "inline"
-	}
-
-	if C.Git.Branch == "" {
-		C.Git.Branch = "main"
-	}
-	if C.Git.SyncScope == "" {
-		C.Git.SyncScope = "workspace"
 	}
 
 	if C.Shortcuts.JumpToWorkspace == "" {

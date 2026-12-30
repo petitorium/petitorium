@@ -47,6 +47,11 @@ func TestSaveAndLoadRequestFiles(t *testing.T) {
 			},
 		},
 		Environments: createDefaultEnvironments(),
+		Git: GitConfig{
+			RemoteURL: "https://github.com/user/repo.git",
+			Branch:    "main",
+			AutoSync:  true,
+		},
 	}
 
 	if err := SaveWorkspace(ws); err != nil {
@@ -87,6 +92,9 @@ func TestSaveAndLoadRequestFiles(t *testing.T) {
 
 	if !reflect.DeepEqual(loaded.Collections, ws.Collections) {
 		t.Fatalf("collections round-trip mismatch:\n got %+v\nwant %+v", loaded.Collections, ws.Collections)
+	}
+	if !reflect.DeepEqual(loaded.Git, ws.Git) {
+		t.Fatalf("git config round-trip mismatch:\n got %+v\nwant %+v", loaded.Git, ws.Git)
 	}
 }
 

@@ -409,6 +409,7 @@ type workspaceMetadataFile struct {
 	Environments        []Environment `yaml:"environments,omitempty"`
 	SelectedEnvironment string        `yaml:"selected_environment,omitempty"`
 	SelectedRequest     []string      `yaml:"selected_request,omitempty"`
+	Git                 GitConfig     `yaml:"git,omitempty"`
 	CreatedAt           time.Time     `yaml:"created_at"`
 	UpdatedAt           time.Time     `yaml:"updated_at"`
 }
@@ -438,6 +439,7 @@ func workspaceToMetadataFile(ws *Workspace) workspaceMetadataFile {
 		Environments:        ws.Environments,
 		SelectedEnvironment: ws.SelectedEnvironment,
 		SelectedRequest:     ws.SelectedRequest,
+		Git:                 ws.Git,
 		CreatedAt:           ws.CreatedAt,
 		UpdatedAt:           ws.UpdatedAt,
 	}
@@ -451,6 +453,7 @@ func metadataFileToWorkspace(m workspaceMetadataFile) *Workspace {
 		Environments:        m.Environments,
 		SelectedEnvironment: m.SelectedEnvironment,
 		SelectedRequest:     m.SelectedRequest,
+		Git:                 m.Git,
 		CreatedAt:           m.CreatedAt,
 		UpdatedAt:           m.UpdatedAt,
 	}
@@ -498,19 +501,14 @@ func saveRequestFile(workspaceDir string, req *Request) error {
 	return writeFileAtomic(filepath.Join(dir, req.ID+".yaml"), data, 0o644)
 }
 
+// SaveHook, when non-nil, is invoked with the saved workspace after every
+// successful SaveWorkspace or SaveRequest. The TUI layer uses it to trigger
+// optional per-workspace Git auto-sync. It is nil during startup migration and
+// tests.
+var SaveHook func(workspace *Workspace)
+
 // SaveRequest persists a single request to its own file without touching
 // workspace.yaml or collections.yaml. This keeps Git diffs granular: editing one
-// SaveHook, when non-nil, is invoked with the workspace name after every
-// successful SaveWorkspace or SaveRequest. The TUI layer uses it to trigger
-// optional Git auto-sync. It is nil during startup migration and tests.
-var SaveHook func(workspaceName string)
-
-// SaveManagerHook, when non-nil, is invoked after every successful
-// SaveWorkspaceManager (the global workspaces.yaml registry). It is used by the
-// TUI layer to trigger global-scope Git auto-sync for workspace create/delete/
-// rename/switch operations. Nil during startup migration and tests.
-var SaveManagerHook func()
-
 // request only changes requests/<id>.yaml.
 func SaveRequest(ws *Workspace, requestID string) error {
 	if ws == nil || requestID == "" {
@@ -524,7 +522,7 @@ func SaveRequest(ws *Workspace, requestID string) error {
 		return err
 	}
 	if SaveHook != nil {
-		SaveHook(ws.Name)
+		SaveHook(ws)
 	}
 	return nil
 }
@@ -815,9 +813,6 @@ func SaveWorkspaceManager(manager *WorkspaceManager) error {
 		return err
 	}
 
-	if SaveManagerHook != nil {
-		SaveManagerHook()
-	}
 	return nil
 }
 
@@ -857,7 +852,7 @@ func SaveWorkspace(workspace *Workspace) error {
 	}
 
 	if SaveHook != nil {
-		SaveHook(workspace.Name)
+		SaveHook(workspace)
 	}
 
 	return nil
