@@ -28,6 +28,16 @@ type AppConfig struct {
 	ShowPreparationTime bool                 `mapstructure:"showPreparationTime"` // Show total preparation time alongside HTTP duration in response panel
 	PrettyPrintXML      bool                 `mapstructure:"prettyPrintXML"`      // Pretty-print XML response bodies in the response panel
 	XMLFormatStyle      string               `mapstructure:"xmlFormatStyle"`      // XML pretty-print style: "inline", "split", or "split-empty"
+	Git                 GitConfig            `mapstructure:"git"`
+}
+
+// GitConfig holds the global (all-workspaces-in-one-repo) Git synchronization
+// settings. Workspaces that opt out of the global repo use their own per-
+// workspace GitConfig instead (see workspace.GitConfig.Scope).
+type GitConfig struct {
+	RemoteURL string `mapstructure:"remoteUrl"` // Remote repository URL (HTTPS or SSH)
+	Branch    string `mapstructure:"branch"`    // Branch to push/pull (default "main")
+	AutoSync  bool   `mapstructure:"autoSync"`  // Auto commit+push on save
 }
 
 type ThemeConfig struct {
@@ -213,6 +223,14 @@ prettyPrintXML: true
 #   split-empty: only empty/self-closing and container elements get newlines
 xmlFormatStyle: "inline"
 
+# Global Git synchronization settings (all workspaces in one repository).
+# Workspaces set to "workspace" scope in their own Git config opt out of this.
+# Credentials are stored separately in a gitignored credentials file.
+git:
+  remoteUrl: ""
+  branch: "main"
+  autoSync: false
+
 plugins:
   registry_url: "http://localhost:8080"
   enabled: []
@@ -286,6 +304,9 @@ func LoadConfig() error {
 	}
 	if C.XMLFormatStyle == "" {
 		C.XMLFormatStyle = "inline"
+	}
+	if C.Git.Branch == "" {
+		C.Git.Branch = "main"
 	}
 
 	if C.Shortcuts.JumpToWorkspace == "" {

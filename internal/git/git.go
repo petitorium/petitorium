@@ -166,8 +166,15 @@ func EnsureGitignore(dir string) error {
 	if _, err := os.Stat(path); err == nil {
 		return nil
 	}
-	content := strings.Join(DefaultIgnorePatterns, "\n") + "\n"
-	return os.WriteFile(path, []byte(content), 0o644)
+	return WriteGitignore(dir, DefaultIgnorePatterns)
+}
+
+// WriteGitignore writes the given patterns to dir/.gitignore, overwriting any
+// existing file. Used for repos whose ignore list changes over time (e.g. the
+// global repo excludes workspace-scoped directories).
+func WriteGitignore(dir string, patterns []string) error {
+	content := strings.Join(patterns, "\n") + "\n"
+	return os.WriteFile(dir+string(os.PathSeparator)+".gitignore", []byte(content), 0o644)
 }
 
 // Sync runs the full synchronization flow for dir and returns a short summary

@@ -16,9 +16,33 @@ func getCredentialsFilePath() string {
 	return filepath.Join(config.AppDir, "credentials.yaml")
 }
 
+// globalCredentialsKey is the reserved key under which the global repository's
+// credentials are stored.
+const globalCredentialsKey = "__global__"
+
 // LoadCredentials returns the credentials for the given workspace, or empty
 // credentials if none have been saved.
 func LoadCredentials(workspaceName string) (Credentials, error) {
+	return loadCredentials(workspaceName)
+}
+
+// LoadGlobalCredentials returns the credentials for the global repository.
+func LoadGlobalCredentials() (Credentials, error) {
+	return loadCredentials(globalCredentialsKey)
+}
+
+// SaveCredentials persists the credentials for the given workspace. Passing an
+// empty Credentials removes the entry.
+func SaveCredentials(workspaceName string, creds Credentials) error {
+	return saveCredentials(workspaceName, creds)
+}
+
+// SaveGlobalCredentials persists the credentials for the global repository.
+func SaveGlobalCredentials(creds Credentials) error {
+	return saveCredentials(globalCredentialsKey, creds)
+}
+
+func loadCredentials(key string) (Credentials, error) {
 	path := getCredentialsFilePath()
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -32,12 +56,10 @@ func LoadCredentials(workspaceName string) (Credentials, error) {
 	if err := yaml.Unmarshal(data, &all); err != nil {
 		return Credentials{}, err
 	}
-	return all[workspaceName], nil
+	return all[key], nil
 }
 
-// SaveCredentials persists the credentials for the given workspace. Passing an
-// empty Credentials removes the entry.
-func SaveCredentials(workspaceName string, creds Credentials) error {
+func saveCredentials(key string, creds Credentials) error {
 	path := getCredentialsFilePath()
 
 	all := map[string]Credentials{}
@@ -46,9 +68,9 @@ func SaveCredentials(workspaceName string, creds Credentials) error {
 	}
 
 	if creds.Username == "" && creds.Token == "" {
-		delete(all, workspaceName)
+		delete(all, key)
 	} else {
-		all[workspaceName] = creds
+		all[key] = creds
 	}
 
 	data, err := yaml.Marshal(all)

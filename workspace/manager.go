@@ -459,6 +459,21 @@ func metadataFileToWorkspace(m workspaceMetadataFile) *Workspace {
 	}
 }
 
+// WorkspaceScope returns the effective sync scope for the named workspace by
+// reading its workspace.yaml. It defaults to "global" when the file is missing
+// or unreadable.
+func WorkspaceScope(name string) string {
+	data, err := os.ReadFile(filepath.Join(getWorkspaceDir(name), "workspace.yaml"))
+	if err != nil {
+		return SyncScopeGlobal
+	}
+	var m workspaceMetadataFile
+	if err := yaml.Unmarshal(data, &m); err != nil {
+		return SyncScopeGlobal
+	}
+	return m.Git.EffectiveScope()
+}
+
 func collectionsToIndex(collections []Collection) []collectionIndexFile {
 	index := make([]collectionIndexFile, 0, len(collections))
 	for _, col := range collections {

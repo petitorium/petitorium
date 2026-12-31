@@ -120,10 +120,29 @@ type Collection struct {
 // and auto-sync are independent per workspace. Credentials are intentionally
 // NOT stored here: they live in a gitignored file at the config root (see
 // Credentials).
+//
+// Scope controls whether this workspace syncs independently ("workspace") or as
+// part of the global repository at the config root ("global"). An empty Scope
+// defaults to "global".
 type GitConfig struct {
 	RemoteURL string `yaml:"remote_url,omitempty"`
 	Branch    string `yaml:"branch,omitempty"`
 	AutoSync  bool   `yaml:"auto_sync,omitempty"`
+	Scope     string `yaml:"scope,omitempty"`
+}
+
+// Sync scope values.
+const (
+	SyncScopeGlobal    = "global"
+	SyncScopeWorkspace = "workspace"
+)
+
+// EffectiveScope returns the scope, defaulting to "global" when empty.
+func (g GitConfig) EffectiveScope() string {
+	if g.Scope == "" {
+		return SyncScopeGlobal
+	}
+	return g.Scope
 }
 
 // Credentials holds HTTPS credentials for a workspace's Git remote. They are

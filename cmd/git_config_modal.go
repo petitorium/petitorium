@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"fmt"
-	"path/filepath"
 	"strings"
 
 	"github.com/gdamore/tcell/v2"
@@ -15,49 +14,14 @@ import (
 
 const gitModalPageName = "gitConfig"
 
-// gitSyncDirFor returns the directory a sync operation targets for the given
-// workspace. Each workspace syncs its own directory as its own repository.
-func gitSyncDirFor(workspaceName string) string {
-	return filepath.Join(config.AppDir, "workspaces", workspaceName)
-}
-
-// activeWorkspaceName returns the name of the active workspace.
-func activeWorkspaceName(ui *UIOrchestrator) string {
-	name := "Default"
-	if ui.WorkspaceData != nil && ui.WorkspaceData.Name != "" {
-		name = ui.WorkspaceData.Name
-	}
-	return name
-}
-
-// gitSyncDir returns the directory a sync operation targets for the active
-// workspace.
-func gitSyncDir(ui *UIOrchestrator) string {
-	return gitSyncDirFor(activeWorkspaceName(ui))
-}
-
-// gitSyncConfig combines the per-workspace Git config with its credentials into
-// the sync package's config type.
-func gitSyncConfig(gitCfg workspace.GitConfig, creds workspace.Credentials) gitsync.Config {
-	return gitsync.Config{
-		RemoteURL: gitCfg.RemoteURL,
-		Username:  creds.Username,
-		Token:     creds.Token,
-		Branch:    gitCfg.Branch,
-	}
-}
-
 // refreshGitSummary updates the sidebar Git panel summary from the active
-// workspace's Git config and repository state.
+// workspace's effective scope, config and repository state.
 func refreshGitSummary(ui *UIOrchestrator) {
 	if ui.GitSummary == nil {
 		return
 	}
-	var gitCfg workspace.GitConfig
-	if ui.WorkspaceData != nil {
-		gitCfg = ui.WorkspaceData.Git
-	}
-	if gitCfg.RemoteURL == "" {
+	dir, cfg, _ := gitSyncTarget(ui)
+	if cfg.RemoteURL == "" {
 		ui.GitSummary.SetText(" Not configured ")
 		return
 	}
@@ -65,7 +29,6 @@ func refreshGitSummary(ui *UIOrchestrator) {
 		ui.GitSummary.SetText("[red] git not found [-:-:-]")
 		return
 	}
-	dir := gitSyncDir(ui)
 	if !gitsync.IsRepository(dir) {
 		ui.GitSummary.SetText(" Ready (no repo yet) ")
 		return
@@ -83,7 +46,8 @@ func refreshGitSummary(ui *UIOrchestrator) {
 }
 
 // showGitModal opens the Git synchronization configuration form for the active
-// workspace.
+// workspace. A scope toggle chooses between the workspace's own repository and
+// the shared global repository.
 func showGitModal(ui *UIOrchestrator) {
 	previousFocus := ui.App.GetFocus()
 	if ui.EnterModal != nil {
@@ -92,16 +56,11 @@ func showGitModal(ui *UIOrchestrator) {
 
 	colors := ui.Colors
 	workspaceName := activeWorkspaceName(ui)
+	ws := ui.WorkspaceData
 
-	gitCfg := workspace.GitConfig{}
-	if ui.WorkspaceData != nil {
-		gitCfg = ui.WorkspaceData.Git
-	}
-
-	creds, err := workspace.LoadCredentials(workspaceName)
-	if err != nil {
-		debugLog("git modal: failed to load credentials for %s: %v", workspaceName, err)
-		creds = workspace.Credentials{}
+	scope := workspace.SyncScopeGlobal
+	if ws != nil {
+		scope = ws.Git.EffectiveScope()
 	}
 
 	form := tview.NewForm()
@@ -125,17 +84,68 @@ func showGitModal(ui *UIOrchestrator) {
 		return inp
 	}
 
-	remoteInput := newField("Remote URL: ", gitCfg.RemoteURL, 0)
-	branchInput := newField("Branch: ", gitCfg.Branch, 0)
-	usernameInput := newField("Username: ", creds.Username, 0)
-	tokenInput := newField("Token: ", creds.Token, '*')
+	remoteInput := newField("Remote URL: ", "", 0)
+	branchInput := newField("Branch: ", "", 0)
+	usernameInput := newField("Username: ", "", 0)
+	tokenInput := newField("Token: ", "", '*')
 
 	autoSyncCheck := tview.NewCheckbox().SetLabel("Auto-sync on save")
 	autoSyncCheck.SetBackgroundColor(colors.Background)
 	autoSyncCheck.SetFieldBackgroundColor(colors.Background)
 	autoSyncCheck.SetLabelColor(colors.Foreground)
-	autoSyncCheck.SetChecked(gitCfg.AutoSync)
 
+	scopeOptions := []string{workspace.SyncScopeGlobal, workspace.SyncScopeWorkspace}
+	scopeDropdown := tview.NewDropDown().SetLabel("Sync scope: ")
+	scopeDropdown.SetOptions(scopeOptions, nil)
+	scopeDropdown.SetFieldBackgroundColor(colors.Background)
+	scopeDropdown.SetBackgroundColor(colors.Background)
+	scopeDropdown.SetFieldTextColor(colors.Foreground)
+	scopeDropdown.SetLabelColor(colors.Foreground)
+	for i, opt := range scopeOptions {
+		if opt == scope {
+			scopeDropdown.SetCurrentOption(i)
+			break
+		}
+	}
+
+	// populateFields loads the config and credentials for the given scope.
+	populateFields := func(scope string) {
+		switch scope {
+		case workspace.SyncScopeWorkspace:
+			var gitCfg workspace.GitConfig
+			if ws != nil {
+				gitCfg = ws.Git
+			}
+			remoteInput.SetText(gitCfg.RemoteURL)
+			branchInput.SetText(gitCfg.Branch)
+			autoSyncCheck.SetChecked(gitCfg.AutoSync)
+			creds, err := workspace.LoadCredentials(workspaceName)
+			if err != nil {
+				debugLog("git modal: failed to load credentials for %s: %v", workspaceName, err)
+				creds = workspace.Credentials{}
+			}
+			usernameInput.SetText(creds.Username)
+			tokenInput.SetText(creds.Token)
+		default:
+			remoteInput.SetText(config.C.Git.RemoteURL)
+			branchInput.SetText(config.C.Git.Branch)
+			autoSyncCheck.SetChecked(config.C.Git.AutoSync)
+			creds, err := workspace.LoadGlobalCredentials()
+			if err != nil {
+				debugLog("git modal: failed to load global credentials: %v", err)
+				creds = workspace.Credentials{}
+			}
+			usernameInput.SetText(creds.Username)
+			tokenInput.SetText(creds.Token)
+		}
+	}
+	populateFields(scope)
+
+	scopeDropdown.SetSelectedFunc(func(text string, index int) {
+		populateFields(text)
+	})
+
+	form.AddFormItem(newFormDropDown(scopeDropdown, colors))
 	form.AddFormItem(remoteInput)
 	form.AddFormItem(branchInput)
 	form.AddFormItem(usernameInput)
@@ -143,16 +153,9 @@ func showGitModal(ui *UIOrchestrator) {
 	form.AddFormItem(autoSyncCheck)
 	form.AddTextView("Warning", "Credentials are stored in a gitignored credentials file. ", 0, 2, true, false)
 
-	readConfig := func() workspace.GitConfig {
-		branch := strings.TrimSpace(branchInput.GetText())
-		if branch == "" {
-			branch = "main"
-		}
-		return workspace.GitConfig{
-			RemoteURL: strings.TrimSpace(remoteInput.GetText()),
-			Branch:    branch,
-			AutoSync:  autoSyncCheck.IsChecked(),
-		}
+	readScope := func() string {
+		_, s := scopeDropdown.GetCurrentOption()
+		return s
 	}
 
 	readCreds := func() workspace.Credentials {
@@ -163,15 +166,43 @@ func showGitModal(ui *UIOrchestrator) {
 	}
 
 	saveConfig := func() {
-		if ui.WorkspaceData == nil {
+		if ws == nil {
 			return
 		}
-		ui.WorkspaceData.Git = readConfig()
-		if err := workspace.SaveWorkspace(ui.WorkspaceData); err != nil {
-			debugLog("git config save: failed to save workspace: %v", err)
+		branch := strings.TrimSpace(branchInput.GetText())
+		if branch == "" {
+			branch = "main"
 		}
-		if err := workspace.SaveCredentials(workspaceName, readCreds()); err != nil {
-			debugLog("git config save: failed to save credentials: %v", err)
+		remote := strings.TrimSpace(remoteInput.GetText())
+		autoSync := autoSyncCheck.IsChecked()
+		creds := readCreds()
+
+		if readScope() == workspace.SyncScopeWorkspace {
+			ws.Git = workspace.GitConfig{
+				RemoteURL: remote,
+				Branch:    branch,
+				AutoSync:  autoSync,
+				Scope:     workspace.SyncScopeWorkspace,
+			}
+			if err := workspace.SaveWorkspace(ws); err != nil {
+				debugLog("git config save: failed to save workspace: %v", err)
+			}
+			if err := workspace.SaveCredentials(workspaceName, creds); err != nil {
+				debugLog("git config save: failed to save credentials: %v", err)
+			}
+		} else {
+			// Keep the workspace's own repo settings; only flip its scope.
+			ws.Git.Scope = workspace.SyncScopeGlobal
+			if err := workspace.SaveWorkspace(ws); err != nil {
+				debugLog("git config save: failed to save workspace: %v", err)
+			}
+			config.C.Git = config.GitConfig{RemoteURL: remote, Branch: branch, AutoSync: autoSync}
+			if err := config.SaveConfig(&config.C); err != nil {
+				debugLog("git config save: failed to save config: %v", err)
+			}
+			if err := workspace.SaveGlobalCredentials(creds); err != nil {
+				debugLog("git config save: failed to save global credentials: %v", err)
+			}
 		}
 		refreshGitSummary(ui)
 	}
@@ -196,11 +227,10 @@ func showGitModal(ui *UIOrchestrator) {
 
 	form.AddButton("Sync Now", func() {
 		saveConfig()
-		dir := gitSyncDir(ui)
-		cfg := gitSyncConfig(ui.WorkspaceData.Git, readCreds())
+		dir, cfg, isGlobal := gitSyncTarget(ui)
 		closeModal()
 		go func() {
-			summary, err := gitsync.Sync(dir, cfg)
+			summary, err := runSync(dir, cfg, isGlobal)
 			ui.App.QueueUpdateDraw(func() {
 				refreshGitSummary(ui)
 				if err != nil {
@@ -216,7 +246,7 @@ func showGitModal(ui *UIOrchestrator) {
 
 	form.SetCancelFunc(closeModal)
 	form.SetButtonActivatedStyle(tcell.StyleDefault.Background(colors.Border).Foreground(colors.Foreground))
-	form.SetBorder(true).SetTitle(" Git Configuration ")
+	form.SetBorder(true).SetTitle(" Git Configuration: " + workspaceName + " ")
 
 	ui.Pages.RemovePage(gitModalPageName)
 	ui.Pages.AddPage(gitModalPageName, createSizedModal(form, modalSizeLarge, colors.Background), true, true)
